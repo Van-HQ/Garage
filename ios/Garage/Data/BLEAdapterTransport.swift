@@ -65,6 +65,8 @@ final class BLEAdapterTransport: NSObject, OBDTransport, @unchecked Sendable {
             UserDefaults.standard.set(found.identifier.uuidString, forKey: lastAdapterKey)
             return transport
         } catch {
+            // Forget the remembered adapter, so a wrong or stale one can't block the next try from scanning.
+            UserDefaults.standard.removeObject(forKey: lastAdapterKey)
             await transport.close()
             throw error
         }
