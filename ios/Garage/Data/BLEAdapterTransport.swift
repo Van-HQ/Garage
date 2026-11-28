@@ -29,10 +29,23 @@ final class BLEAdapterTransport: NSObject, OBDTransport, @unchecked Sendable {
     private var pendingServices = 0
     private var commandNumber = 0
 
+    /// One possible serial pipe: a notify characteristic for replies and a write one for commands.
+    private struct SerialPipe {
+        let service: CBUUID
+        let notify: CBCharacteristic
+        let write: CBCharacteristic
+        var label: String { "\(service.uuidString)/\(notify.uuid.uuidString)>\(write.uuid.uuidString)" }
+    }
+    private var candidates: [SerialPipe] = []
+    private var notifyWaiter: CheckedContinuation<Void, Error>?
+    private var notifyToken = 0
+
     private static let lastAdapterKey = "obd.lastAdapter"
     /// Services these dongles commonly advertise. Used only to recognise them while scanning.
     private static let knownServices = [CBUUID(string: "FFF0"), CBUUID(string: "FFE0"), CBUUID(string: "18F0")]
-    private static let nameHints = ["OBD", "ELM", "VLINK", "VGATE", "VEEPEAK", "CX", "KONNWEI", "ICAR"]
+    private static let nameHints = ["OBD", "ELM", "VLINK", "V-LINK", "LELINK", "VGATE", "VEEPEAK", "CX", "KONNWEI", "ICAR"]
+    /// Services tried first when choosing the pipe: the usual OBD ones, then the Nordic serial service.
+    private static let pipeServicePriority = [CBUUID(string: "FFF0"), CBUUID(string: "FFE0"), CBUUID(string: "18F0"), CBUUID(string: "6E400001-B5A3-F393-E0A9-E50E24DCCA9E")]
     private static let ignoredServices = [CBUUID(string: "1800"), CBUUID(string: "1801"), CBUUID(string: "180A")]
 
     private override init() {
@@ -48,6 +61,8 @@ final class BLEAdapterTransport: NSObject, OBDTransport, @unchecked Sendable {
             try await transport.waitUntilPoweredOn()
             let found = try await transport.findAdapter(timeout: scanTimeout)
             try await transport.connect(to: found)
+            try await transport.selectPipe()
+            UserDefaults.standard.set(found.identifier.uuidString, forKey: lastAdapterKey)
             return transport
         } catch {
             await transport.close()
@@ -180,21 +195,65 @@ final class BLEAdapterTransport: NSObject, OBDTransport, @unchecked Sendable {
                 }
             }
         }
-        UserDefaults.standard.set(found.identifier.uuidString, forKey: Self.lastAdapterKey)
+    }
+
+    /// Adapters differ in which characteristics carry the serial data, and some expose several services.
+    /// Try each likely pipe, best guess first, and keep the first one that answers a harmless command.
+    private func selectPipe() async throws {
+        var tried: [String] = []
+        for pipe in candidates.prefix(8) {
+            do {
+                try await use(pipe)
+                _ = try await send("ATI", timeout: .seconds(3))
+                return
+            } catch {
+                tried.append(pipe.label)
+            }
+        }
+        throw OBDLinkError.adapterError("\(name) connected but didn't answer. Unplug it for a few seconds, close other OBD apps, and try again. Tried: \(tried.joined(separator: ", ")).")
+    }
+
+    private func use(_ pipe: SerialPipe) async throws {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            queue.async { [self] in
+                guard let peripheral else { continuation.resume(throwing: OBDLinkError.notConnected); return }
+                if let old = notifyCharacteristic, old !== pipe.notify { peripheral.setNotifyValue(false, for: old) }
+                writeCharacteristic = pipe.write
+                notifyCharacteristic = pipe.notify
+                if pipe.notify.isNotifying { continuation.resume(); return }
+                notifyWaiter = continuation
+                notifyToken += 1
+                let token = notifyToken
+                peripheral.setNotifyValue(true, for: pipe.notify)
+                queue.asyncAfter(deadline: .now() + 3) { [weak self] in
+                    guard let self, notifyToken == token, let waiter = notifyWaiter else { return }
+                    notifyWaiter = nil
+                    waiter.resume(throwing: OBDLinkError.unsupported("Couldn't listen to \(name)."))
+                }
+            }
+        }
+    }
+
+    private static func pipes(in service: CBService) -> [SerialPipe] {
+        let chars = service.characteristics ?? []
+        let notifiers = chars.filter { $0.properties.contains(.notify) || $0.properties.contains(.indicate) }
+        let writers = chars.filter { $0.properties.contains(.writeWithoutResponse) || $0.properties.contains(.write) }
+        return notifiers.flatMap { n in writers.map { w in SerialPipe(service: service.uuid, notify: n, write: w) } }
+    }
+
+    private static func ranked(_ pipes: [SerialPipe]) -> [SerialPipe] {
+        func key(_ p: SerialPipe) -> String {
+            let priority = pipeServicePriority.firstIndex(of: p.service) ?? pipeServicePriority.count
+            let samePipe = p.notify.uuid == p.write.uuid ? 1 : 0
+            return "\(priority)-\(samePipe)-\(p.notify.uuid.uuidString)-\(p.write.uuid.uuidString)"
+        }
+        return pipes.sorted { key($0) < key($1) }
     }
 
     private func finishReply(_ result: Result<String, Error>) {
         guard let waiter = replyWaiter else { return }
         replyWaiter = nil
         waiter.resume(with: result)
-    }
-
-    private func pickPipe(from service: CBService) -> (notify: CBCharacteristic, write: CBCharacteristic)? {
-        guard let characteristics = service.characteristics else { return nil }
-        let notify = characteristics.first { $0.properties.contains(.notify) || $0.properties.contains(.indicate) }
-        let write = characteristics.first { $0.properties.contains(.writeWithoutResponse) || $0.properties.contains(.write) }
-        if let notify, let write { return (notify, write) }
-        return nil
     }
 }
 
@@ -263,22 +322,22 @@ extension BLEAdapterTransport: CBPeripheralDelegate {
 
     func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
         guard discoverWaiter != nil else { return }
-        if writeCharacteristic == nil, let pipe = pickPipe(from: service) {
-            writeCharacteristic = pipe.write
-            notifyCharacteristic = pipe.notify
-            peripheral.setNotifyValue(true, for: pipe.notify)
-            return   // resumes in didUpdateNotificationStateFor
-        }
+        candidates += Self.pipes(in: service)
         pendingServices -= 1
-        if pendingServices <= 0, writeCharacteristic == nil {
-            discoverWaiter?.resume(throwing: OBDLinkError.unsupported("\(name) doesn't look like an OBD-II adapter."))
-            discoverWaiter = nil
+        guard pendingServices <= 0, let waiter = discoverWaiter else { return }
+        discoverWaiter = nil
+        if candidates.isEmpty {
+            waiter.resume(throwing: OBDLinkError.unsupported("\(name) doesn't look like an OBD-II adapter."))
+        } else {
+            candidates = Self.ranked(candidates)
+            waiter.resume()
         }
     }
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic, error: Error?) {
-        guard let waiter = discoverWaiter else { return }
-        discoverWaiter = nil
+        // Ignore the callback from switching an earlier candidate off.
+        guard characteristic === notifyCharacteristic, let waiter = notifyWaiter else { return }
+        notifyWaiter = nil
         if error == nil, characteristic.isNotifying {
             waiter.resume()
         } else {
