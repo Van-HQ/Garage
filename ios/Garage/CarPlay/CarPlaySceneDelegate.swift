@@ -6,7 +6,11 @@ import GarageCore
 /// It reads the same `AppServices` the phone UI uses, so both always agree.
 final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate {
     private var interfaceController: CPInterfaceController?
-    private var driveTemplate: CPInformationTemplate?
+    private var driveTemplate: CPGridTemplate?
+    private var gaugeButtons: [CPGridButton] = []
+    /// What each dial currently shows, so only dials that changed are redrawn.
+    private var shownGauges: [CarPlayGauge] = []
+    private var tick = 0
     private var codesTemplate: CPListTemplate?
     /// Drive alerts already queued this session, so each problem interrupts the driver once.
     private var presentedAlerts: Set<String> = []
@@ -35,6 +39,8 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         refreshTimer = nil
         self.interfaceController = nil
         driveTemplate = nil
+        gaugeButtons = []
+        shownGauges = []
         codesTemplate = nil
         presentedAlerts = []
         modalQueue = []
@@ -60,14 +66,19 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         collectModals(services)
         presentNextModal()
 
-        // CarPlay templates don't observe anything, so refresh the drive screen on a timer.
+        // CarPlay templates don't observe anything, so refresh on a timer: the dials twice
+        // a second (only the ones that changed), everything else every 2 seconds.
         refreshTimer?.invalidate()
-        refreshTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+        tick = 0
+        refreshTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             Task { @MainActor in
-                self?.refreshDrive(services)
-                self?.refreshCodes(services)
-                self?.collectModals(services)
-                self?.presentNextModal()
+                guard let self else { return }
+                self.refreshDrive(services)
+                self.tick += 1
+                guard self.tick % 4 == 0 else { return }
+                self.refreshCodes(services)
+                self.collectModals(services)
+                self.presentNextModal()
             }
         }
     }
@@ -122,13 +133,11 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     }
 
     @MainActor
-    private func makeDriveTemplate(_ services: AppServices) -> CPInformationTemplate {
-        let template = CPInformationTemplate(
-            title: services.trips.vehicle?.name ?? "Drive",
-            layout: .twoColumn,
-            items: driveItems(services),
-            actions: []
-        )
+    private func makeDriveTemplate(_ services: AppServices) -> CPGridTemplate {
+        shownGauges = gauges(services)
+        gaugeButtons = shownGauges.map(button)
+        // In a tab bar, a grid's title is the tab's label, so it must stay "Drive".
+        let template = CPGridTemplate(title: "Drive", gridButtons: gaugeButtons)
         template.tabTitle = "Drive"
         template.tabImage = UIImage(systemName: "gauge.with.dots.needle.67percent")
         return template
@@ -136,7 +145,47 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
 
     @MainActor
     private func refreshDrive(_ services: AppServices) {
-        driveTemplate?.items = driveItems(services)
+        guard let template = driveTemplate else { return }
+        let current = gauges(services)
+        let changed = current.indices.filter { current[$0] != shownGauges[$0] }
+        guard !changed.isEmpty else { return }
+        shownGauges = current
+        if #available(iOS 26.0, *) {
+            for index in changed {
+                gaugeButtons[index].updateImage(gaugeImage(current[index]))
+                gaugeButtons[index].updateTitleVariants([current[index].title])
+            }
+        } else {
+            gaugeButtons = current.map(button)
+            template.updateGridButtons(gaugeButtons)
+        }
+    }
+
+    @MainActor
+    private func gauges(_ services: AppServices) -> [CarPlayGauge] {
+        let obd = services.obd
+        let connected = if case .connected = obd.state { true } else { false }
+        let hot = obd.alerts.contains { $0.kind == .coolantHot }
+        var gauges = CarPlayGauge.Kind.allCases.map { kind in
+            CarPlayGauge.make(kind, raw: connected ? obd.value(kind.pid) : nil, coolantHot: hot)
+        }
+        // The grid has no title of its own, so the first label carries the connection status.
+        if !connected {
+            gauges[0].title = obd.state == .connecting ? "Connecting…" : "Not connected"
+        }
+        return gauges
+    }
+
+    private func button(_ gauge: CarPlayGauge) -> CPGridButton {
+        // The dials are for reading; tapping one does nothing.
+        CPGridButton(titleVariants: [gauge.title], image: gaugeImage(gauge), handler: nil)
+    }
+
+    private func gaugeImage(_ gauge: CarPlayGauge) -> UIImage {
+        var size = CGSize(width: 80, height: 80)
+        if #available(iOS 26.0, *) { size = CPGridTemplate.maximumGridButtonImageSize }
+        let scale = interfaceController?.carTraitCollection.displayScale ?? 2
+        return GaugeImage.adaptive(gauge, size: size, scale: max(scale, 1))
     }
 
     // MARK: Trouble codes
@@ -246,25 +295,5 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
                 self?.isShowingModal = false
             }
         }
-    }
-
-    @MainActor
-    private func driveItems(_ services: AppServices) -> [CPInformationItem] {
-        let obd = services.obd
-        guard case .connected = obd.state else {
-            return [CPInformationItem(title: "Adapter", detail: "Not connected")]
-        }
-        func number(_ value: Double?, _ format: String) -> String {
-            value.map { String(format: format, $0) } ?? "–"
-        }
-        let mph = obd.value(.speed).map { $0 * 0.621371 }
-        let coolantF = obd.value(.coolantTemperature).map { $0 * 9 / 5 + 32 }
-        return [
-            CPInformationItem(title: "Speed", detail: number(mph, "%.0f mph")),
-            CPInformationItem(title: "RPM", detail: number(obd.value(.rpm), "%.0f")),
-            CPInformationItem(title: "Coolant", detail: number(coolantF, "%.0f °F")),
-            CPInformationItem(title: "Fuel", detail: number(obd.value(.fuelLevel), "%.0f%%")),
-            CPInformationItem(title: "Battery", detail: number(obd.value(.controlModuleVoltage), "%.1f V")),
-        ]
     }
 }

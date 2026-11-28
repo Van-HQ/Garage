@@ -6,7 +6,7 @@ Native SwiftUI port of the Garage web app (Next.js in the repo root). Personal u
 - SwiftUI, one phone target, XcodeGen (`ios/project.yml`). Copy the Forge iOS setup pattern (`setup.sh`, `update.sh`, `README.md`).
 - Supabase Swift SDK against the existing Supabase project. Reuse the existing tables, auth, and storage buckets. Do not redesign the backend.
 - OBD over CoreBluetooth (BLE only). No WiFi adapters. Candidate dongles: OBDLink CX, Vgate vLinker MC+, Veepeak OBDCheck BLE. Confirm Toyota compatibility before buying.
-- CarPlay scene uses CarPlay template classes only. No custom drawing there.
+- CarPlay scene uses CarPlay template classes only. No custom views there; the Drive gauges are pictures set on grid buttons.
 
 ## Existing backend (do not change without asking)
 - Tables with per-user RLS (`auth.uid() = user_id`): `vehicles`, `maintenance_types`, `maintenance_logs`, `mileage_logs`, `maintenance_photos`.
@@ -40,6 +40,7 @@ Native SwiftUI port of the Garage web app (Next.js in the repo root). Personal u
 - Code: `Garage/CarPlay/CarPlaySceneDelegate.swift` (Care list + live Drive tabs), routed by `Garage/App/AppDelegate.swift`. The scene manifest is in `project.yml`.
 - Simulator builds pick up `Garage/Garage.entitlements` automatically. Test with the Simulator's I/O > External Displays > CarPlay.
 - Device builds do not use the entitlement until the matching profile exists. Once Apple's approved category is on the App ID and a profile is generated, add `CODE_SIGN_ENTITLEMENTS = Garage/Garage.entitlements` to `Config/Config.local.xcconfig`. The key in the entitlements file must match the approved category, or signing fails.
+- Drive tab: a `CPGridTemplate` of six dials (`GarageCore/OBD/CarPlayGauge.swift` has the rules, `Garage/CarPlay/GaugeImage.swift` draws them), refreshed every 0.5 s, only changed dials. Personal project, so Apple's 10 s refresh guideline is deliberately not followed. A grid's title renames its tab, so connection status goes in the first dial's label.
 - Tabs: Care, Drive, Codes. `OBDSession` asks the connected car for trouble codes every 60 s and keeps `alerts` (hot coolant at 110 °C / 230 °F, or a trouble code the car reports). The rules live in `GarageCore/OBD/DriveAlerts.swift`. CarPlay shows each alert once as a full-screen `CPAlertTemplate`; an alert can fire again after its cause clears.
 
 ## GPS distance fallback
