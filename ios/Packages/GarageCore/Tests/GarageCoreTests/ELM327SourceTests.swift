@@ -23,6 +23,12 @@ private final class FakeTransport: OBDTransport, @unchecked Sendable {
         case "0100": return probeReply
         case "03": return codesReply
         case "04": return clearReply
+        case "0101": return "41 01 81 07 65 04"
+        case "020200": return "42 02 00 04 56"
+        case "020D00": return "42 0D 00 3D"
+        case "020C00": return "42 0C 00 19 C8"
+        case "020500": return "NO DATA"
+        case "020400": return "42 04 00 57"
         case _ where command.hasPrefix("AT"): return "OK"
         default:
             guard command.count == 4, let raw = UInt8(command.dropFirst(2), radix: 16), let pid = OBDPID(rawValue: raw)
@@ -99,6 +105,20 @@ final class ELM327SourceTests: XCTestCase {
         XCTAssertTrue(ok)
         XCTAssertEqual(codes, ["P0133"])
         XCTAssertTrue(transport.commands.contains("04"))
+    }
+
+    func testReadsASnapshotAndReadinessWhileConnected() async throws {
+        let src = source(FakeTransport())
+        let events = src.events()
+        let reader = Task { () -> (FreezeFrame?, [ReadinessMonitor]) in
+            for await event in events { if case .state(.connected) = event { break } }
+            return (try await src.readFreezeFrame(), try await src.readReadiness())
+        }
+        let (frame, monitors) = try await reader.value
+        XCTAssertEqual(frame?.code, "P0456")
+        // In a fixed order, and a value the car doesn't have is left out.
+        XCTAssertEqual(frame?.values.map(\.pid), [.speed, .rpm, .engineLoad])
+        XCTAssertEqual(monitors.count, 7)
     }
 
     func testTroubleCodesThrowWhenNotConnected() async {

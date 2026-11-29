@@ -154,4 +154,20 @@ public final class SimulatedOBDSource: OBDDataSource, @unchecked Sendable {
     public func clearTroubleCodes() async throws {
         lock.withLock { storedCodes = [] }
     }
+
+    public func readFreezeFrame() async throws -> FreezeFrame? {
+        guard let code = lock.withLock({ storedCodes.first }) else { return nil }
+        let saved: [OBDPID: Double] = [.speed: 61, .rpm: 1650, .coolantTemperature: 89, .engineLoad: 34]
+        let values = FreezeFrame.pids.compactMap { pid -> FreezeFrame.Value? in
+            let bytes = [0x42, pid.rawValue, 0] + pid.encode(saved[pid] ?? 0)
+            let reply = bytes.map { String(format: "%02X", $0) }.joined(separator: " ")
+            return ELM327.parseFreezeFrameValue(reply, for: pid).map { FreezeFrame.Value(pid: pid, value: $0) }
+        }
+        return FreezeFrame(code: code, values: values)
+    }
+
+    /// Everything finished except EVAP, which is often the last to complete.
+    public func readReadiness() async throws -> [ReadinessMonitor] {
+        ELM327.parseReadiness("41 01 81 07 65 04")
+    }
 }

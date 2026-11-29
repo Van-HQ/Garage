@@ -16,6 +16,8 @@ struct TroubleCodesView: View {
     @State private var phase: Phase = .loading
     @State private var confirmingClear = false
     @State private var isClearing = false
+    @State private var freezeFrame: FreezeFrame?
+    @State private var readiness: [ReadinessMonitor] = []
 
     var body: some View {
         ScrollView {
@@ -40,6 +42,7 @@ struct TroubleCodesView: View {
                         description: Text("The vehicle isn't reporting any trouble codes.")
                     )
                     .padding(.top, 30)
+                    readinessSection
                 case .loaded(let codes):
                     ForEach(codes) { info in
                         Panel {
@@ -53,9 +56,14 @@ struct TroubleCodesView: View {
                                 Text(info.explanation)
                                     .font(.subheadline)
                                     .foregroundStyle(Theme.muted)
+                                if let freezeFrame, freezeFrame.code == info.code {
+                                    snapshot(freezeFrame)
+                                }
                             }
                         }
                     }
+
+                    readinessSection
 
                     Button(role: .destructive) {
                         confirmingClear = true
@@ -91,12 +99,67 @@ struct TroubleCodesView: View {
         }
     }
 
+    private func snapshot(_ frame: FreezeFrame) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Divider().overlay(Theme.hairline).padding(.vertical, 8)
+            Text("Snapshot when the code was set")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Theme.muted)
+                .padding(.bottom, 4)
+            ForEach(frame.values, id: \.pid) { item in
+                let shown = Self.display(item)
+                row(shown.name, shown.value, color: Theme.muted)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var readinessSection: some View {
+        if !readiness.isEmpty {
+            SectionHeader("Emissions readiness · \(readiness.filter(\.isReady).count) of \(readiness.count) ready")
+            Panel {
+                VStack(spacing: 0) {
+                    ForEach(readiness) { monitor in
+                        row(monitor.name, monitor.isReady ? "Ready" : "Not ready",
+                            color: monitor.isReady ? Theme.statusOK : Theme.statusSoon)
+                    }
+                }
+            }
+        }
+    }
+
+    private func row(_ name: String, _ value: String, color: Color) -> some View {
+        HStack {
+            Text(name).foregroundStyle(Theme.foreground)
+            Spacer()
+            Text(value).foregroundStyle(color).monospacedDigit()
+        }
+        .font(.subheadline)
+        .frame(minHeight: 34)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// In the units the rest of the app shows.
+    private static func display(_ item: FreezeFrame.Value) -> (name: String, value: String) {
+        func whole(_ number: Double) -> String { Int(number.rounded()).formatted() }
+        return switch item.pid {
+        case .speed: ("Speed", "\(whole(item.value * 0.621371)) mph")
+        case .rpm: ("Engine speed", "\(whole(item.value)) RPM")
+        case .coolantTemperature: ("Coolant", "\(whole(item.value * 9 / 5 + 32)) °F")
+        case .engineLoad: ("Engine load", "\(whole(item.value))%")
+        default: ("PID \(item.pid.rawValue)", whole(item.value))
+        }
+    }
+
     private func load() async {
         do {
             let codes = try await obd.source.readTroubleCodes()
             phase = .loaded(codes.map(TroubleCodes.info(for:)))
             obd.noteTroubleCodes(codes)
             // Saving the history happens in OBDSession.onCodes.
+            // Extras: if the car won't answer these, the codes still show.
+            freezeFrame = codes.isEmpty ? nil : try? await obd.source.readFreezeFrame()
+            readiness = (try? await obd.source.readReadiness()) ?? []
         } catch {
             phase = .failed(error.localizedDescription)
         }

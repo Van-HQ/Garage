@@ -168,6 +168,30 @@ public final class ELM327Source: OBDDataSource, @unchecked Sendable {
         }
     }
 
+    // MARK: Diagnostics
+
+    public func readFreezeFrame() async throws -> FreezeFrame? {
+        guard let code = ELM327.parseFreezeFrameCode(try await submit("020200")) else { return nil }
+        // Asked for together, so they all go out in one turn of the polling loop instead of one per turn.
+        let replies = try await withThrowingTaskGroup(of: (OBDPID, String).self) { group in
+            for pid in FreezeFrame.pids {
+                group.addTask { (pid, try await self.submit(String(format: "02%02X00", pid.rawValue))) }
+            }
+            var replies: [OBDPID: String] = [:]
+            for try await (pid, reply) in group { replies[pid] = reply }
+            return replies
+        }
+        let values = FreezeFrame.pids.compactMap { pid in
+            replies[pid].flatMap { ELM327.parseFreezeFrameValue($0, for: pid) }
+                .map { FreezeFrame.Value(pid: pid, value: $0) }
+        }
+        return values.isEmpty ? nil : FreezeFrame(code: code, values: values)
+    }
+
+    public func readReadiness() async throws -> [ReadinessMonitor] {
+        ELM327.parseReadiness(try await submit("0101"))
+    }
+
     /// Queues a command for the polling loop, so it never collides with a gauge read.
     private func submit(_ command: String) async throws -> String {
         try await withCheckedThrowingContinuation { continuation in

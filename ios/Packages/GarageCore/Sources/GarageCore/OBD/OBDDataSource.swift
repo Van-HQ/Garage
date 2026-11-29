@@ -29,4 +29,10 @@ public protocol OBDDataSource: Sendable {
 
     /// Clears stored codes and turns off the check-engine light.
     func clearTroubleCodes() async throws
+
+    /// The snapshot saved with a trouble code. Nil when the car has none.
+    func readFreezeFrame() async throws -> FreezeFrame?
+
+    /// The emissions self-tests the car has, and whether each has finished.
+    func readReadiness() async throws -> [ReadinessMonitor]
 }
