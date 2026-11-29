@@ -25,6 +25,7 @@ final class GarageStore {
         defer { isLoading = false }
         do {
             snapshot = try await backend.loadSnapshot()
+            rememberDefaultVehicle()
             loadError = nil
             hasLoaded = true
             await refreshOpenCodes()
@@ -75,10 +76,21 @@ final class GarageStore {
 
     // MARK: Derived data
 
-    /// Buddy comes first everywhere, so it is the default pick on every screen; the rest keep their order.
+    /// The truck comes first everywhere, so it is the default pick on every screen; the rest keep their order.
     var vehicles: [Vehicle] {
-        let isBuddy: (Vehicle) -> Bool = { $0.name.caseInsensitiveCompare("Buddy") == .orderedSame }
-        return snapshot.vehicles.filter(isBuddy) + snapshot.vehicles.filter { !isBuddy($0) }
+        DefaultVehicle.first(snapshot.vehicles, saved: Self.savedDefaultVehicleID)
+    }
+
+    private static let defaultVehicleKey = "vehicles.defaultID"
+
+    private static var savedDefaultVehicleID: UUID? {
+        UserDefaults.standard.string(forKey: defaultVehicleKey).flatMap(UUID.init(uuidString:))
+    }
+
+    /// Saved by id as soon as the truck is found, so renaming it later changes nothing.
+    private func rememberDefaultVehicle() {
+        guard let id = DefaultVehicle.id(in: snapshot.vehicles, saved: Self.savedDefaultVehicleID) else { return }
+        UserDefaults.standard.set(id.uuidString, forKey: Self.defaultVehicleKey)
     }
 
     func types(for vehicle: Vehicle) -> [MaintenanceType] {
