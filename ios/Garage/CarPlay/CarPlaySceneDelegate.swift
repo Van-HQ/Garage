@@ -73,6 +73,9 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         codesTemplate = codes
         show([care, drive, codes])
         services.trips.closeIdleTrip()
+        // Showing up on CarPlay means the driver is in the car.
+        services.obd.allowAutoConnect()
+        if services.store.hasLoaded { services.obd.autoConnect() }
         collectModals(services)
         presentNextModal()
 
@@ -85,6 +88,8 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
                 guard let self else { return }
                 self.refreshDrive(services)
                 self.tick += 1
+                // Every 30 s, in case the car wasn't ready the first time or the link dropped.
+                if self.tick % 60 == 0, services.store.hasLoaded { services.obd.autoConnect() }
                 guard self.tick % 4 == 0 else { return }
                 self.refreshCodes(services)
                 services.trips.closeIdleTrip()

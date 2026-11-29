@@ -45,23 +45,52 @@ final class OBDSession {
     func use(_ newSource: OBDDataSource) {
         if isActive { stop() }
         source = newSource
+        stoppedByUser = false
     }
 
-    func start() {
+    // MARK: Connecting
+
+    /// Set by Stop, so Garage doesn't reconnect behind the driver's back.
+    private var stoppedByUser = false
+    /// True once the current attempt has reached the car.
+    private var hasConnected = false
+
+    /// Connects without being asked: when the app opens, and while CarPlay is up.
+    /// Real adapters only (and the made-up drive in `-demo`). A failed try stays quiet.
+    func autoConnect() {
+        guard !stoppedByUser, !(source is SimulatedOBDSource) || AppServices.isDemo else { return }
+        start(automatic: true)
+    }
+
+    /// Opening the app or plugging into CarPlay again lets automatic connecting resume.
+    func allowAutoConnect() {
+        stoppedByUser = false
+    }
+
+    func start(automatic: Bool = false) {
         guard task == nil else { return }
+        if !automatic { stoppedByUser = false }
+        hasConnected = false
         task = Task { [weak self, source] in
             for await event in source.events() {
                 guard let self, !Task.isCancelled else { break }
                 switch event {
                 case .state(let state):
-                    self.state = state
+                    // Not being near the truck is normal, so an automatic try just ends as "Not connected".
+                    if case .failed = state, automatic, !self.hasConnected {
+                        self.state = .disconnected
+                    } else {
+                        self.state = state
+                    }
                     switch state {
                     case .connected:
+                        self.hasConnected = true
                         self.startCodePolling()
                         self.onConnect?()
                     case .disconnected, .failed:
                         self.stopCodePolling()
-                        self.onDisconnect?()
+                        // A try that never connected must not end a trip waiting to carry on.
+                        if self.hasConnected { self.onDisconnect?() }
                     default: break
                     }
                 case .readings(let readings):
@@ -70,11 +99,17 @@ final class OBDSession {
                     self.onReadings?(readings)
                 }
             }
+            // The stream ended by itself: free the slot so the next connect can run.
+            guard !Task.isCancelled else { return }
+            self?.task = nil
+            self?.latest = [:]
         }
     }
 
     func stop() {
-        onDisconnect?()
+        stoppedByUser = true
+        if hasConnected { onDisconnect?() }
+        hasConnected = false
         stopCodePolling()
         task?.cancel()
         task = nil

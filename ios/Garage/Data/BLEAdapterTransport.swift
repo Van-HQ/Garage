@@ -59,14 +59,25 @@ final class BLEAdapterTransport: NSObject, OBDTransport, @unchecked Sendable {
         let transport = BLEAdapterTransport()
         do {
             try await transport.waitUntilPoweredOn()
-            let found = try await transport.findAdapter(timeout: scanTimeout)
-            try await transport.connect(to: found)
-            try await transport.selectPipe()
+            var found = try await transport.findAdapter(timeout: scanTimeout, useRemembered: true)
+            do {
+                try await transport.connect(to: found)
+            } catch where found.identifier.uuidString == UserDefaults.standard.string(forKey: lastAdapterKey) {
+                // The remembered one didn't answer. It may have been replaced, so look around.
+                await transport.close()
+                found = try await transport.findAdapter(timeout: scanTimeout, useRemembered: false)
+                try await transport.connect(to: found)
+            }
+            do {
+                try await transport.selectPipe()
+            } catch {
+                // It connected but isn't a working adapter: don't go straight back to it next time.
+                UserDefaults.standard.removeObject(forKey: lastAdapterKey)
+                throw error
+            }
             UserDefaults.standard.set(found.identifier.uuidString, forKey: lastAdapterKey)
             return transport
         } catch {
-            // Forget the remembered adapter, so a wrong or stale one can't block the next try from scanning.
-            UserDefaults.standard.removeObject(forKey: lastAdapterKey)
             await transport.close()
             throw error
         }
@@ -150,11 +161,11 @@ final class BLEAdapterTransport: NSObject, OBDTransport, @unchecked Sendable {
         }
     }
 
-    private func findAdapter(timeout: TimeInterval) async throws -> CBPeripheral {
+    private func findAdapter(timeout: TimeInterval, useRemembered: Bool) async throws -> CBPeripheral {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<CBPeripheral, Error>) in
             queue.async { [self] in
                 // Last adapter first: no scan needed when it is still known to the phone.
-                if let saved = UserDefaults.standard.string(forKey: Self.lastAdapterKey).flatMap(UUID.init(uuidString:)),
+                if useRemembered, let saved = UserDefaults.standard.string(forKey: Self.lastAdapterKey).flatMap(UUID.init(uuidString:)),
                    let known = central.retrievePeripherals(withIdentifiers: [saved]).first {
                     continuation.resume(returning: known)
                     return
@@ -175,6 +186,7 @@ final class BLEAdapterTransport: NSObject, OBDTransport, @unchecked Sendable {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             queue.async { [self] in
                 peripheral = found
+                candidates = []
                 name = found.name ?? "Bluetooth adapter"
                 found.delegate = self
                 connectWaiter = continuation
@@ -301,6 +313,8 @@ extension BLEAdapterTransport: CBCentralManagerDelegate {
     }
 
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
+        // A late callback for an adapter we already gave up on must not drop the current one.
+        guard peripheral === self.peripheral else { return }
         self.peripheral = nil
         writeCharacteristic = nil
         notifyCharacteristic = nil

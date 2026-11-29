@@ -3,6 +3,8 @@ import SwiftUI
 struct MainTabView: View {
     @Environment(GarageStore.self) private var store
     @Environment(TripController.self) private var trips
+    @Environment(OBDSession.self) private var obd
+    @State private var wasInBackground = false
     @Environment(\.scenePhase) private var scenePhase
     @State private var selection: AppTab = .home
     @State private var logPrefill: LogPrefill?
@@ -33,14 +35,21 @@ struct MainTabView: View {
         .task {
             await store.refresh()
             trips.closeIdleTrip()
+            if store.hasLoaded { obd.autoConnect() }
             await trips.syncPending()
         }
         // Retry waiting trips each time the app comes back to the front.
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 trips.closeIdleTrip()
+                if wasInBackground {
+                    wasInBackground = false
+                    obd.allowAutoConnect()
+                }
+                if store.hasLoaded { obd.autoConnect() }
                 Task { await trips.syncPending() }
             } else if phase == .background {
+                wasInBackground = true
                 trips.saveActiveTrip(force: true)
             }
         }
