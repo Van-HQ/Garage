@@ -1,3 +1,4 @@
+import CarPlay
 import SwiftUI
 import UIKit
 import GarageCore
@@ -65,5 +66,26 @@ enum GaugeImage {
         case .warning: UIColor(Theme.statusSoon)
         case .danger: UIColor(Theme.statusOverdue)
         }
+    }
+}
+
+/// A coloured icon for a CarPlay list row.
+enum RowIcon {
+    /// CarPlay drops the tint from an SF Symbol it is handed, which leaves it black,
+    /// so the coloured symbol is drawn into a plain picture first.
+    static func make(_ symbolName: String, color: Color, scale: CGFloat) -> UIImage? {
+        let box = CPListItem.maximumImageSize
+        let config = UIImage.SymbolConfiguration(pointSize: box.height * 0.7, weight: .semibold)
+        guard let symbol = UIImage(systemName: symbolName, withConfiguration: config)?
+            .withTintColor(UIColor(color), renderingMode: .alwaysOriginal) else { return nil }
+        // Wide symbols (a car, say) shrink to fit instead of being cut off.
+        let fit = min(1, box.width / symbol.size.width, box.height / symbol.size.height)
+        let size = CGSize(width: symbol.size.width * fit, height: symbol.size.height * fit)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = scale
+        return UIGraphicsImageRenderer(size: box, format: format).image { _ in
+            symbol.draw(in: CGRect(x: (box.width - size.width) / 2, y: (box.height - size.height) / 2,
+                                   width: size.width, height: size.height))
+        }.withRenderingMode(.alwaysOriginal)
     }
 }

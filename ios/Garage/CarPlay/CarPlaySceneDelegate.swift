@@ -1,4 +1,5 @@
 import CarPlay
+import SwiftUI
 import UIKit
 import GarageCore
 
@@ -98,8 +99,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         if let vehicle = services.trips.vehicle {
             let codeRows: [CPListItem] = services.store.openCodes(for: vehicle).map { code in
                 let row = CPListItem(text: "Check engine: \(code)", detailText: TroubleCodes.info(for: code).title)
-                row.setImage(UIImage(systemName: "exclamationmark.triangle.fill")?
-                    .withTintColor(UIColor(Theme.statusOverdue), renderingMode: .alwaysOriginal))
+                row.setImage(rowIcon("exclamationmark.triangle.fill", Theme.statusOverdue))
                 return row
             }
             let statuses = services.store.status(for: vehicle)
@@ -108,8 +108,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
                 // Overdue rows already say "Overdue by …", so don't repeat the label.
                 let detail = status.status == .overdue ? status.detailText : "\(status.status.label) · \(status.detailText)"
                 let row = CPListItem(text: status.type.name, detailText: detail)
-                row.setImage(UIImage(systemName: status.type.symbolName)?
-                    .withTintColor(UIColor(status.status.color), renderingMode: .alwaysOriginal))
+                row.setImage(rowIcon(status.type.symbolName, status.status.color))
                 return row
             }
         } else {
@@ -121,6 +120,12 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         list.emptyViewTitleVariants = ["No vehicle yet"]
         list.emptyViewSubtitleVariants = ["Add one in the Garage app."]
         return list
+    }
+
+    @MainActor
+    private func rowIcon(_ symbolName: String, _ color: Color) -> UIImage? {
+        let scale = interfaceController?.carTraitCollection.displayScale ?? 2
+        return RowIcon.make(symbolName, color: color, scale: max(scale, 1))
     }
 
     private static func rank(_ status: DueStatus) -> Int {
