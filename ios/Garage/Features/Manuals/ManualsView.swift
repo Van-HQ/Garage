@@ -6,19 +6,24 @@ import GarageCore
 struct ManualsView: View {
     @Environment(GarageStore.self) private var store
 
+    @State private var manualToUpload: Vehicle?
+    @State private var uploading = false
+
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     if store.vehicles.isEmpty {
-                        EmptyPanel(message: "Add a vehicle in the web app's Settings first.")
+                        EmptyPanel(message: "Add a vehicle in Settings first.")
                     } else {
                         ListPanel(items: store.vehicles) { vehicle in
                             if vehicle.manualUploadedAt != nil {
                                 NavigationLink(value: vehicle) { row(vehicle) }
                                     .buttonStyle(.plain)
                             } else {
-                                row(vehicle)
+                                Button { manualToUpload = vehicle } label: { row(vehicle) }
+                                    .buttonStyle(.plain)
+                                    .disabled(uploading)
                             }
                         }
                     }
@@ -28,6 +33,7 @@ struct ManualsView: View {
             }
             .background(Theme.background)
             .navigationTitle("Manuals")
+            .manualImporter(for: $manualToUpload, busy: $uploading)
             .navigationDestination(for: Vehicle.self) { ManualReaderView(vehicle: $0) }
             .refreshable { await store.refresh() }
         }
@@ -48,7 +54,13 @@ struct ManualsView: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 8)
-            if hasManual {
+            if !hasManual {
+                if uploading {
+                    ProgressView()
+                } else {
+                    Text("Upload").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.accent)
+                }
+            } else {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(Theme.muted)

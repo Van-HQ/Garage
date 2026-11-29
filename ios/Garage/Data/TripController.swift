@@ -150,6 +150,18 @@ final class TripController {
         Task { await queue.clear() }
     }
 
+    /// A vehicle was deleted: drop anything still on its way to it.
+    func forget(vehicleID id: UUID) async {
+        if recorder?.vehicleID == id {
+            let tripID = recorder?.snapshot?.tripID
+            recorder = nil
+            settle(nil, previousTripID: tripID)
+        }
+        if vehicleID == id { vehicleID = nil }
+        await queue.remove(vehicleID: id)
+        pending = await queue.all()
+    }
+
     /// The user tapped End, or the adapter went away.
     func finishCurrentTrip() {
         let before = recorder?.snapshot?.tripID

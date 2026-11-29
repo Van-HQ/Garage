@@ -53,6 +53,12 @@ actor TripQueue {
         save()
     }
 
+    /// Drops a deleted vehicle's trips. They could never upload, and would hold up the ones behind them.
+    func remove(vehicleID: UUID) {
+        items.removeAll { $0.trip.vehicleID == vehicleID }
+        save()
+    }
+
     /// Throws away everything waiting, without uploading it.
     func clear() {
         items = []

@@ -86,6 +86,11 @@ struct SupabaseBackend: GarageBackend {
             ))
             .select().single().execute().value
 
+        return await uploadPhotos(photos, logID: inserted.id, userID: userID)
+    }
+
+    /// Returns how many failed. The entry is saved either way, as on the web.
+    func uploadPhotos(_ photos: [Data], logID: UUID, userID: UUID) async -> Int {
         struct NewPhoto: Encodable {
             let user_id: UUID
             let maintenance_log_id: UUID
@@ -95,12 +100,12 @@ struct SupabaseBackend: GarageBackend {
         for data in photos {
             // Storage policies compare the first folder with auth.uid()::text,
             // which is lowercase. Swift prints UUIDs in uppercase.
-            let path = "\(userID.storagePathComponent)/\(inserted.id.storagePathComponent)/\(UUID().storagePathComponent).jpg"
+            let path = "\(userID.storagePathComponent)/\(logID.storagePathComponent)/\(UUID().storagePathComponent).jpg"
             do {
                 try await client.storage.from("maintenance-photos")
                     .upload(path, data: data, options: FileOptions(contentType: "image/jpeg"))
                 try await client.from("maintenance_photos")
-                    .insert(NewPhoto(user_id: userID, maintenance_log_id: inserted.id, storage_path: path))
+                    .insert(NewPhoto(user_id: userID, maintenance_log_id: logID, storage_path: path))
                     .execute()
             } catch {
                 failed += 1
@@ -310,7 +315,7 @@ struct SupabaseBackend: GarageBackend {
             .execute()
     }
 
-    private func currentUserID() async throws -> UUID {
+    func currentUserID() async throws -> UUID {
         do {
             return try await client.auth.session.user.id
         } catch {
@@ -319,7 +324,7 @@ struct SupabaseBackend: GarageBackend {
     }
 }
 
-private extension UUID {
+extension UUID {
     /// Lowercase, the way Postgres and the web app write UUIDs into storage paths.
     var storagePathComponent: String { uuidString.lowercased() }
 }

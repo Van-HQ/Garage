@@ -34,7 +34,7 @@ struct CareView: View {
                         spendingSection(vehicle)
                         historySection(vehicle)
                     } else {
-                        EmptyPanel(message: "Add a vehicle in the web app's Settings to see maintenance status.")
+                        EmptyPanel(message: "Add a vehicle in Settings to see maintenance status.")
                     }
                 }
                 .padding(.horizontal, 20)
@@ -113,7 +113,7 @@ struct CareView: View {
         return VStack(alignment: .leading, spacing: 12) {
             SectionHeader("Status")
             if status.isEmpty {
-                EmptyPanel(message: "No maintenance types set up yet. Add some in the web app's Settings.")
+                EmptyPanel(message: "No maintenance types set up yet. Add some in Settings.")
             } else {
                 ListPanel(items: status) { item in
                     Button { detailItem = item } label: { StatusRow(item: item) }

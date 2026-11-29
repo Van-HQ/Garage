@@ -8,12 +8,19 @@ struct CareItemDetailView: View {
     @Environment(\.dismiss) private var dismiss
     let item: MaintenanceStatusItem
     let vehicle: Vehicle
+    @State private var editingBaseline = false
+
+    /// Worked out again from what's loaded, so a change made here shows straight away.
+    private var current: MaintenanceStatusItem {
+        store.status(for: vehicle).first { $0.type.id == item.type.id } ?? item
+    }
     /// Called with a prefilled log form after this sheet closes.
     let onLog: (LogPrefill) -> Void
 
     @State private var openedLog: MaintenanceLog?
 
     var body: some View {
+        let item = current
         let type = item.type
         let history = historyForType(logs: store.snapshot.logs, vehicle: vehicle, type: type)
         let average = computeIntervalAverage(history: history, type: type)
@@ -41,7 +48,9 @@ struct CareItemDetailView: View {
 
                     if history.isEmpty {
                         VStack(alignment: .leading, spacing: 10) {
-                            SectionHeader("Starting point")
+                            SectionHeader(title: "Starting point") {
+                                Button("Edit") { editingBaseline = true }
+                            }
                             Panel(padding: 0) {
                                 VStack(spacing: 0) {
                                     baselineRow("Baseline mileage", "\((type.baselineMileage ?? 0).grouped) mi")
@@ -83,6 +92,7 @@ struct CareItemDetailView: View {
                 }
             }
             .sheet(item: $openedLog) { LogDetailView(log: $0) }
+            .sheet(isPresented: $editingBaseline) { BaselineView(type: type).appliesAppearance() }
         }
         .presentationDetents([.medium, .large])
     }

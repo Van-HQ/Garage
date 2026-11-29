@@ -69,6 +69,23 @@ final class GarageStore {
         await refresh()
     }
 
+    /// Makes one Settings change, then reloads. Reloads after a failure too, in case part of it saved.
+    func change(_ write: (GarageBackend) async throws -> Void) async throws {
+        do {
+            try await write(backend)
+        } catch {
+            await refresh()
+            throw error
+        }
+        await refresh()
+    }
+
+    func delete(_ vehicle: Vehicle) async throws {
+        let logIDs = Set(snapshot.logs.filter { $0.vehicleID == vehicle.id }.map(\.id))
+        let paths = snapshot.photos.filter { logIDs.contains($0.maintenanceLogID) }.map(\.storagePath)
+        try await change { try await $0.deleteVehicle(id: vehicle.id, photoPaths: paths) }
+    }
+
     func delete(_ log: MaintenanceLog) async throws {
         try await backend.deleteMaintenanceLog(id: log.id, photoPaths: photos(for: log).map(\.storagePath))
         await refresh()

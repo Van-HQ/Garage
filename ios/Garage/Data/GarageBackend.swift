@@ -44,7 +44,7 @@ protocol AuthService: Sendable {
 
 /// Data access. Views and stores only ever see this protocol, so the whole app
 /// runs unchanged on the demo data (previews, `-demo` launches, UI checks).
-protocol GarageBackend: Sendable {
+protocol GarageBackend: SettingsBackend {
     func loadSnapshot() async throws -> GarageSnapshot
 
     /// Saves the log, then uploads its photos (JPEG data). Returns how many
@@ -100,12 +100,14 @@ enum BackendError: LocalizedError {
     case noManual
     case nothingDeleted
     case vehicleNotSaved
+    case notSaved
 
     var errorDescription: String? {
         switch self {
         case .notSignedIn: "You're signed out. Please sign in again."
-        case .noManual: "This vehicle has no owner's manual yet. Upload one from the web app."
+        case .noManual: "This vehicle has no manual yet. Upload one in Settings."
         case .nothingDeleted: "That entry couldn't be deleted. Pull to refresh and try again."
+        case .notSaved: "Your changes weren't saved. Pull to refresh and try again."
         case .vehicleNotSaved: "Your changes weren't saved. Pull to refresh and try again."
         }
     }

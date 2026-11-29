@@ -1,11 +1,21 @@
 import SwiftUI
 import GarageCore
 
-/// A logged service with its notes and photos. It can be deleted here; editing lives on the web.
+/// A logged service with its notes and photos. It can be edited or deleted here.
 struct LogDetailView: View {
     @Environment(GarageStore.self) private var store
     @Environment(\.dismiss) private var dismiss
-    let log: MaintenanceLog
+    private let opened: MaintenanceLog
+    @State private var editing = false
+
+    init(log: MaintenanceLog) {
+        opened = log
+    }
+
+    /// The loaded copy, so an edit shows straight away.
+    private var log: MaintenanceLog {
+        store.snapshot.logs.first { $0.id == opened.id } ?? opened
+    }
 
     @State private var photoURLs: [String: URL] = [:]
     @State private var confirmingDelete = false
@@ -76,7 +86,11 @@ struct LogDetailView: View {
             .background(Theme.background)
             .navigationTitle(log.title)
             .navigationBarTitleDisplayMode(.inline)
+            .sheet(isPresented: $editing) { EditLogView(log: log).appliesAppearance() }
             .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Edit") { editing = true }.disabled(isDeleting)
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
                 }

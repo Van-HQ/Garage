@@ -88,7 +88,7 @@ struct HomeView: View {
         return VStack(alignment: .leading, spacing: 12) {
             SectionHeader("Maintenance")
             if status.isEmpty {
-                EmptyPanel(message: "No maintenance items yet. Add some in the web app's Settings.")
+                EmptyPanel(message: "No maintenance items yet. Add some in Settings.")
             } else {
                 ListPanel(items: status) { item in
                     Button { detailItem = item } label: { StatusRow(item: item) }

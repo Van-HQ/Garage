@@ -147,26 +147,30 @@ private struct GarageSettingsView: View {
 
     var body: some View {
         Form {
-            if !store.vehicles.isEmpty {
-                Section("Vehicles · tap one to edit") {
-                    ForEach(store.vehicles) { vehicle in
-                        NavigationLink {
-                            EditVehicleView(vehicle: vehicle)
-                        } label: {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(vehicle.name).font(.system(size: 16, weight: .semibold))
-                                Text(verbatim: vehicle.yearMakeModel)
-                                    .font(.footnote)
-                                    .foregroundStyle(Theme.muted)
-                            }
+            Section(store.vehicles.isEmpty ? "Vehicles" : "Vehicles · tap one to edit") {
+                ForEach(store.vehicles) { vehicle in
+                    NavigationLink {
+                        EditVehicleView(vehicle: vehicle)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(vehicle.name).font(.system(size: 16, weight: .semibold))
+                            Text(verbatim: vehicle.yearMakeModel)
+                                .font(.footnote)
+                                .foregroundStyle(Theme.muted)
                         }
                     }
                 }
+                NavigationLink { EditVehicleView(vehicle: nil) } label: {
+                    Label("Add vehicle", systemImage: "plus")
+                }
             }
             Section {
-                LabeledContent("Maintenance types", value: "\(store.snapshot.types.count)")
-            } footer: {
-                Text("Add or remove vehicles, and edit maintenance types and manuals, in the web app. Changes show up here after a pull to refresh.")
+                NavigationLink { MaintenanceTypesView() } label: {
+                    LabeledContent("Maintenance types", value: "\(store.snapshot.types.count)")
+                }
+                NavigationLink { MileageReadingsView() } label: {
+                    LabeledContent("Mileage readings", value: "\(store.snapshot.mileageLogs.count)")
+                }
             }
         }
         .navigationTitle("Vehicles and maintenance")

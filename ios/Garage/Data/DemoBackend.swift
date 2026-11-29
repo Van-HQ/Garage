@@ -56,11 +56,108 @@ actor DemoBackend: GarageBackend {
         recomputeMileage(for: log.vehicleID)
     }
 
+    // MARK: Settings
+
+    private var manuals: [UUID: Data] = [:]
+
+    func addVehicle(_ new: NewVehicle) async throws {
+        snapshot.vehicles.removeAll { $0.id == new.id }
+        snapshot.vehicles.append(Vehicle(
+            id: new.id, userID: DemoData.userID, name: new.details.name, make: new.details.make,
+            model: new.details.model, year: new.details.year, currentMileage: 0, mileageUpdatedAt: Date(),
+            avgDailyMiles: new.details.avgDailyMiles, sortOrder: new.sortOrder, createdAt: Date()
+        ))
+        if let mileage = new.startingMileage, mileage > 0 {
+            try await logMileage(MileageDraft(vehicleID: new.id, mileage: mileage, note: "Starting mileage", recordedAt: Date()))
+        }
+    }
+
+    func deleteVehicle(id: UUID, photoPaths: [String]) async throws {
+        let logIDs = Set(snapshot.logs.filter { $0.vehicleID == id }.map(\.id))
+        snapshot.vehicles.removeAll { $0.id == id }
+        snapshot.types.removeAll { $0.vehicleID == id }
+        snapshot.logs.removeAll { $0.vehicleID == id }
+        snapshot.mileageLogs.removeAll { $0.vehicleID == id }
+        snapshot.photos.removeAll { logIDs.contains($0.maintenanceLogID) }
+        trips.removeAll { $0.vehicleID == id }
+        demoCodes.removeAll { $0.vehicleID == id }
+    }
+
+    func uploadManual(vehicleID: UUID, pdf: Data) async throws {
+        guard let index = snapshot.vehicles.firstIndex(where: { $0.id == vehicleID }) else { throw BackendError.vehicleNotSaved }
+        manuals[vehicleID] = pdf
+        snapshot.vehicles[index].manualUploadedAt = Date()
+    }
+
+    func removeManual(vehicleID: UUID) async throws {
+        guard let index = snapshot.vehicles.firstIndex(where: { $0.id == vehicleID }) else { throw BackendError.vehicleNotSaved }
+        manuals[vehicleID] = nil
+        snapshot.vehicles[index].manualUploadedAt = nil
+    }
+
+    func deleteMileageLog(id: UUID) async throws {
+        guard let reading = snapshot.mileageLogs.first(where: { $0.id == id }) else { throw BackendError.nothingDeleted }
+        snapshot.mileageLogs.removeAll { $0.id == id }
+        recomputeMileage(for: reading.vehicleID)
+    }
+
+    func saveType(_ details: TypeDetails, id: UUID?) async throws {
+        guard let id else { return try await addTypes([details]) }
+        guard let index = snapshot.types.firstIndex(where: { $0.id == id }) else { throw BackendError.notSaved }
+        snapshot.types[index].name = details.name
+        snapshot.types[index].category = details.category
+        snapshot.types[index].icon = details.icon
+        snapshot.types[index].intervalMiles = details.intervalMiles
+        snapshot.types[index].intervalDays = details.intervalDays
+        snapshot.types[index].vehicleID = details.vehicleID
+    }
+
+    func addTypes(_ details: [TypeDetails]) async throws {
+        snapshot.types += details.map {
+            MaintenanceType(id: UUID(), userID: DemoData.userID, vehicleID: $0.vehicleID, name: $0.name,
+                            category: $0.category, icon: $0.icon, intervalMiles: $0.intervalMiles,
+                            intervalDays: $0.intervalDays, createdAt: Date())
+        }
+    }
+
+    func deleteType(id: UUID) async throws {
+        snapshot.types.removeAll { $0.id == id }
+        for index in snapshot.logs.indices where snapshot.logs[index].maintenanceTypeID == id {
+            snapshot.logs[index].maintenanceTypeID = nil
+        }
+    }
+
+    func setBaseline(typeID: UUID, mileage: Int?, date: Date?) async throws {
+        guard let index = snapshot.types.firstIndex(where: { $0.id == typeID }) else { throw BackendError.notSaved }
+        snapshot.types[index].baselineMileage = mileage
+        snapshot.types[index].baselineDate = date
+    }
+
+    func updateMaintenanceLog(id: UUID, edit: LogEdit, newPhotos: [Data], removing: [MaintenancePhoto]) async throws -> Int {
+        guard let index = snapshot.logs.firstIndex(where: { $0.id == id }) else { throw BackendError.notSaved }
+        snapshot.logs[index].maintenanceTypeID = edit.typeID
+        snapshot.logs[index].title = edit.title
+        snapshot.logs[index].notes = edit.notes
+        snapshot.logs[index].cost = edit.cost
+        snapshot.logs[index].mileageAt = edit.mileage
+        snapshot.logs[index].performedAt = edit.performedAt
+        let vehicleID = snapshot.logs[index].vehicleID
+        snapshot.logs.sort { $0.performedAt > $1.performedAt }
+        snapshot.photos.removeAll { photo in removing.contains { $0.id == photo.id } }
+        recomputeMileage(for: vehicleID)
+        return 0
+    }
+
     func photoURLs(for paths: [String]) async throws -> [String: URL] { [:] }
 
     /// A small made-up manual, so zoom and search can be tried in demo mode.
     func manualURL(for vehicle: Vehicle) async throws -> URL {
         guard vehicle.manualUploadedAt != nil else { throw BackendError.noManual }
+        if let uploaded = manuals[vehicle.id] {
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("demo-upload.pdf")
+            try uploaded.write(to: url)
+            return url
+        }
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("demo-manual.pdf")
         let page = CGRect(x: 0, y: 0, width: 612, height: 792)
         let topics = ["Engine oil", "Tire pressure", "Brake fluid", "Coolant", "Battery", "Wiper blades", "Cabin air filter", "Towing"]
