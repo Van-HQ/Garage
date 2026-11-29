@@ -53,6 +53,11 @@ Native SwiftUI port of the Garage web app (Next.js in the repo root). Personal u
 - A trip ends by itself after 3 minutes stopped or with no speed data, or when the adapter disconnects. `TripController.closeIdleTrip` handles silence (every 30 s, on app open, and from CarPlay).
 - The trip in progress is written to `active-trip.json` (`ActiveTripFile`) so closing the app doesn't lose it.
 
+## Connecting and settings
+
+- Garage connects by itself when the app opens and while CarPlay is up (`OBDSession.autoConnect`, retried every 30 s on CarPlay). A failed automatic try stays quiet. Stop pauses it until the app or CarPlay is reopened.
+- The app now does what the web app's Settings and history screens do (`Garage/Data/SupabaseSettings.swift`). Unlike the web, it never writes `vehicles.current_mileage`. Not ported: reordering vehicles, vehicle icon and colour, and the separate "Set odometer" form (Log, Mileage does it).
+
 ## CarPlay pop-ups
 
 - Tabs: Care (open check-engine codes first), Drive, Codes. Everything that wants a full-screen pop-up goes through one queue in `CarPlaySceneDelegate` (drive alerts, last trip summary, newly overdue maintenance), so they never collide.
