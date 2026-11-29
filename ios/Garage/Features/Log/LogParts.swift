@@ -29,7 +29,7 @@ struct LogModeSwitch: View {
 
     var body: some View {
         Picker("How to add", selection: $isQuick) {
-            Text("Step by step").tag(false)
+            Text("Step by Step").tag(false)
             Text("Quick Log").tag(true)
         }
         .pickerStyle(.segmented)

@@ -42,7 +42,7 @@ struct ManualsView: View {
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(Theme.foreground)
                     .lineLimit(1)
-                Text(vehicle.manualUploadedAt.map { "Owner's manual · added \($0.mediumDay)" } ?? "No manual uploaded")
+                Text(vehicle.manualUploadedAt.map { "Owners Manual · added \($0.mediumDay)" } ?? "No manual uploaded")
                     .font(.caption)
                     .foregroundStyle(Theme.muted)
                     .lineLimit(1)
