@@ -18,7 +18,7 @@ struct QuickLogView: View {
             HStack {
                 Button("Cancel", action: onClose).foregroundStyle(Theme.muted).frame(minHeight: 44)
                 Spacer()
-                Text("Quick log").font(.headline).foregroundStyle(Theme.foreground)
+                Text("Quick Log").font(.headline).foregroundStyle(Theme.foreground)
                 Spacer()
                 VehicleMenu(draft: draft)
             }
@@ -77,16 +77,23 @@ struct QuickLogView: View {
                         }
                     }
 
-                    if showNote || !draft.notes.isEmpty {
-                        TextField("Add a note", text: $draft.notes, axis: .vertical)
-                            .lineLimit(1...4)
-                            .focused($typing)
-                            .padding(16)
-                            .background(Theme.elevated, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                    } else {
-                        ChoiceChip(title: "Add note", selected: false, fills: true) { showNote = true }
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(alignment: .top, spacing: 8) {
+                            if showNote || !draft.notes.isEmpty {
+                                TextField("Add a note", text: $draft.notes, axis: .vertical)
+                                    .lineLimit(1...4)
+                                    .focused($typing)
+                                    .padding(.horizontal, 16)
+                                    .padding(.vertical, 11)
+                                    .frame(minHeight: 44)
+                                    .background(Theme.elevated, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                            } else {
+                                ChoiceChip(title: "Add Note", selected: false, fills: true) { showNote = true }
+                            }
+                            if !draft.isMileageOnly { PhotoButton(pickedItems: $pickedItems) }
+                        }
+                        if !draft.isMileageOnly && !draft.photos.isEmpty { PhotoThumbnails(draft: draft) }
                     }
-                    if !draft.isMileageOnly { PhotoRow(draft: draft, pickedItems: $pickedItems) }
 
                     if let error = draft.errorMessage {
                         Text(error).font(.footnote).foregroundStyle(Theme.statusOverdue)

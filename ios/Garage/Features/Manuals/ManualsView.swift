@@ -21,10 +21,6 @@ struct ManualsView: View {
                                 row(vehicle)
                             }
                         }
-                        Text("Upload or replace a manual from the web app's Settings.")
-                            .font(.footnote)
-                            .foregroundStyle(Theme.muted)
-                            .padding(.horizontal, 4)
                     }
                 }
                 .padding(.horizontal, 20)
@@ -42,7 +38,7 @@ struct ManualsView: View {
         return HStack(spacing: 10) {
             IconTile(systemName: "book.closed", color: hasManual ? Theme.accent : Theme.muted)
             VStack(alignment: .leading, spacing: 1) {
-                Text(verbatim: "\(vehicle.year) \(vehicle.make) \(vehicle.name)")
+                Text(verbatim: vehicle.yearMakeModel)
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(Theme.foreground)
                     .lineLimit(1)

@@ -155,8 +155,7 @@ private struct GarageSettingsView: View {
                         } label: {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(vehicle.name).font(.system(size: 16, weight: .semibold))
-                                Text(verbatim: [String(vehicle.year), vehicle.make, vehicle.model]
-                                    .filter { !$0.isEmpty }.joined(separator: " "))
+                                Text(verbatim: vehicle.yearMakeModel)
                                     .font(.footnote)
                                     .foregroundStyle(Theme.muted)
                             }

@@ -135,12 +135,12 @@ enum DemoData {
         func id(_ n: Int) -> UUID { UUID(uuidString: String(format: "00000000-0000-4000-8000-%012d", n))! }
 
         let tacoma = Vehicle(
-            id: id(1), userID: userID, name: "Buddy", make: "Toyota", model: "TRD Sport", year: 2024,
+            id: id(1), userID: userID, name: "Buddy", make: "Toyota", model: "Tacoma TRD Sport", year: 2024,
             color: "#e6d3c1", icon: "truck", currentMileage: 11_400, manualUploadedAt: daysAgo(30), mileageUpdatedAt: daysAgo(3),
             avgDailyMiles: 32, sortOrder: 0, createdAt: daysAgo(400)
         )
         let rav4 = Vehicle(
-            id: id(2), userID: userID, name: "RAV4", make: "Toyota", model: "RAV4 XLE", year: 2022,
+            id: id(2), userID: userID, name: "RAV4", make: "Toyota", model: "RAV4 XLE", year: 2024,
             color: "#0a84ff", icon: "car", currentMileage: 41_230, mileageUpdatedAt: daysAgo(10),
             avgDailyMiles: 22, sortOrder: 1, createdAt: daysAgo(900)
         )

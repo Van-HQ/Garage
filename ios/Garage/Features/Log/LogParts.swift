@@ -30,7 +30,7 @@ struct LogModeSwitch: View {
     var body: some View {
         Picker("How to add", selection: $isQuick) {
             Text("Step by step").tag(false)
-            Text("Quick log").tag(true)
+            Text("Quick Log").tag(true)
         }
         .pickerStyle(.segmented)
     }
@@ -92,6 +92,7 @@ struct DayStrip: View {
     }
 }
 
+/// The camera button and the picked photos, for the step-by-step flow.
 struct PhotoRow: View {
     let draft: LogDraft
     @Binding var pickedItems: [PhotosPickerItem]
@@ -107,27 +108,66 @@ struct PhotoRow: View {
                         .background(Theme.elevated, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
                 .accessibilityLabel("Add photos")
-                ForEach(draft.photos) { photo in
-                    Image(uiImage: photo.thumbnail)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: 72, height: 72)
-                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        .overlay(alignment: .topTrailing) {
-                            Button { draft.photos.removeAll { $0.id == photo.id } } label: {
-                                Image(systemName: "xmark.circle.fill")
-                                    .symbolRenderingMode(.palette)
-                                    .foregroundStyle(.white, .black.opacity(0.7))
-                            }
-                            .buttonStyle(.plain)
-                            .offset(x: 6, y: -6)
-                            .accessibilityLabel("Remove photo")
-                        }
-                }
+                ForEach(draft.photos) { PhotoThumbnail(draft: draft, photo: $0) }
             }
             .padding(.vertical, 6)
             .padding(.trailing, 6)
         }
         .scrollIndicators(.hidden)
+    }
+}
+
+/// A camera button the height of a chip, for sitting beside one.
+struct PhotoButton: View {
+    @Binding var pickedItems: [PhotosPickerItem]
+
+    var body: some View {
+        PhotosPicker(selection: $pickedItems, maxSelectionCount: 8, matching: .images) {
+            Image(systemName: "camera")
+                .font(.system(size: 17, weight: .medium))
+                .foregroundStyle(Theme.foreground)
+                .frame(width: 56, height: 44)
+                .background(Theme.elevated, in: Capsule())
+                .overlay(Capsule().strokeBorder(Theme.hairline))
+        }
+        .accessibilityLabel("Add photos")
+    }
+}
+
+struct PhotoThumbnails: View {
+    let draft: LogDraft
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 10) {
+                ForEach(draft.photos) { PhotoThumbnail(draft: draft, photo: $0) }
+            }
+            .padding(.vertical, 6)
+            .padding(.trailing, 6)
+        }
+        .scrollIndicators(.hidden)
+    }
+}
+
+private struct PhotoThumbnail: View {
+    let draft: LogDraft
+    let photo: LogDraft.Photo
+
+    var body: some View {
+        Image(uiImage: photo.thumbnail)
+            .resizable()
+            .scaledToFill()
+            .frame(width: 72, height: 72)
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(alignment: .topTrailing) {
+                Button { draft.photos.removeAll { $0.id == photo.id } } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(.white, .black.opacity(0.7))
+                }
+                .buttonStyle(.plain)
+                .offset(x: 6, y: -6)
+                .accessibilityLabel("Remove photo")
+            }
     }
 }

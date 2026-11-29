@@ -27,10 +27,11 @@ struct HeroChart: View {
             Text(caption)
                 .font(.system(size: 13, weight: .semibold))
                 .monospacedDigit()
-                .foregroundStyle(selected == nil ? Theme.muted : Theme.foreground)
+                .foregroundStyle(Theme.foreground)
                 .lineLimit(1)
                 .padding(.horizontal, 20)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityHidden(selected == nil)
 
             Chart {
                 ForEach(Array(points.enumerated()), id: \.offset) { _, point in
@@ -75,7 +76,8 @@ struct HeroChart: View {
     }
 
     private var caption: String {
-        guard let selected else { return "Drag across the chart to look back" }
+        // A space keeps the line's height, so the chart doesn't jump when a point is picked.
+        guard let selected else { return " " }
         let what = selected.kind == .maintenance ? (selected.label ?? "Service") : "Odometer check-in"
         return "\(selected.date.shortDay) · \(selected.mileage.grouped) mi · \(what)"
     }

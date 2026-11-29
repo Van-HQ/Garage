@@ -42,6 +42,11 @@ public struct Vehicle: Codable, Identifiable, Hashable, Sendable {
         case sortOrder = "sort_order"
         case createdAt = "created_at"
     }
+
+    /// "2024 Toyota Tacoma TRD Sport": what the vehicle is, without the nickname.
+    public var yearMakeModel: String {
+        [String(year), make, model].filter { !$0.isEmpty }.joined(separator: " ")
+    }
 }
 
 public enum MaintenanceCategory: String, Codable, CaseIterable, Sendable {
