@@ -58,6 +58,11 @@ final class GarageStore {
         return failedPhotos
     }
 
+    func updateVehicle(_ vehicle: Vehicle, details: VehicleDetails) async throws {
+        try await backend.updateVehicle(id: vehicle.id, details: details)
+        await refresh()
+    }
+
     func logMileage(_ draft: MileageDraft) async throws {
         try await backend.logMileage(draft)
         await refresh()

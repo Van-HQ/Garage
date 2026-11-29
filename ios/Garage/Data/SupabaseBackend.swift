@@ -109,6 +109,24 @@ struct SupabaseBackend: GarageBackend {
         return failed
     }
 
+    func updateVehicle(id: UUID, details: VehicleDetails) async throws {
+        // Only these columns, as on the web. Mileage belongs to the database triggers.
+        struct Patch: Encodable {
+            let name: String
+            let make: String
+            let model: String
+            let year: Int
+            let avg_daily_miles: Double
+        }
+        // An update that matches no row succeeds silently, so ask for the row back.
+        struct Updated: Decodable { let id: UUID }
+        let updated: [Updated] = try await client.from("vehicles")
+            .update(Patch(name: details.name, make: details.make, model: details.model,
+                          year: details.year, avg_daily_miles: details.avgDailyMiles))
+            .eq("id", value: id).select("id").execute().value
+        guard !updated.isEmpty else { throw BackendError.vehicleNotSaved }
+    }
+
     func logMileage(_ draft: MileageDraft) async throws {
         let userID = try await currentUserID()
 

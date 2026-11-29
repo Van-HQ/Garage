@@ -51,6 +51,9 @@ protocol GarageBackend: Sendable {
     /// photos failed to upload; the log itself is saved either way, as on the web.
     func logMaintenance(_ draft: MaintenanceDraft, photos: [Data]) async throws -> Int
 
+    /// Saves a vehicle's name and description. Never touches its mileage, icon or colour.
+    func updateVehicle(id: UUID, details: VehicleDetails) async throws
+
     /// Odometer readings always go through mileage_logs. The database triggers
     /// recompute the vehicle's current mileage; the app never sets it directly.
     func logMileage(_ draft: MileageDraft) async throws
@@ -96,12 +99,14 @@ enum BackendError: LocalizedError {
     case notSignedIn
     case noManual
     case nothingDeleted
+    case vehicleNotSaved
 
     var errorDescription: String? {
         switch self {
         case .notSignedIn: "You're signed out. Please sign in again."
         case .noManual: "This vehicle has no owner's manual yet. Upload one from the web app."
         case .nothingDeleted: "That entry couldn't be deleted. Pull to refresh and try again."
+        case .vehicleNotSaved: "Your changes weren't saved. Pull to refresh and try again."
         }
     }
 }

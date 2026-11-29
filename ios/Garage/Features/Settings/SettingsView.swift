@@ -147,11 +147,27 @@ private struct GarageSettingsView: View {
 
     var body: some View {
         Form {
+            if !store.vehicles.isEmpty {
+                Section("Vehicles · tap one to edit") {
+                    ForEach(store.vehicles) { vehicle in
+                        NavigationLink {
+                            EditVehicleView(vehicle: vehicle)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(vehicle.name).font(.system(size: 16, weight: .semibold))
+                                Text(verbatim: [String(vehicle.year), vehicle.make, vehicle.model]
+                                    .filter { !$0.isEmpty }.joined(separator: " "))
+                                    .font(.footnote)
+                                    .foregroundStyle(Theme.muted)
+                            }
+                        }
+                    }
+                }
+            }
             Section {
-                LabeledContent("Vehicles", value: "\(store.vehicles.count)")
                 LabeledContent("Maintenance types", value: "\(store.snapshot.types.count)")
             } footer: {
-                Text("Add or edit vehicles, maintenance types and manuals in the web app. Changes show up here after a pull to refresh.")
+                Text("Add or remove vehicles, and edit maintenance types and manuals, in the web app. Changes show up here after a pull to refresh.")
             }
         }
         .navigationTitle("Vehicles and maintenance")

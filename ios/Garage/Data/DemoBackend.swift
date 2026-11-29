@@ -30,6 +30,15 @@ actor DemoBackend: GarageBackend {
         return 0
     }
 
+    func updateVehicle(id: UUID, details: VehicleDetails) async throws {
+        guard let index = snapshot.vehicles.firstIndex(where: { $0.id == id }) else { throw BackendError.vehicleNotSaved }
+        snapshot.vehicles[index].name = details.name
+        snapshot.vehicles[index].make = details.make
+        snapshot.vehicles[index].model = details.model
+        snapshot.vehicles[index].year = details.year
+        snapshot.vehicles[index].avgDailyMiles = details.avgDailyMiles
+    }
+
     func logMileage(_ draft: MileageDraft) async throws {
         let reading = MileageLog(
             id: UUID(), userID: DemoData.userID, vehicleID: draft.vehicleID, mileage: draft.mileage,
