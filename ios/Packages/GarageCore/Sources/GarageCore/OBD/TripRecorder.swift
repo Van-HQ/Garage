@@ -80,14 +80,21 @@ public struct TripRecorder: Sendable {
     public let settings: Settings
     public let vehicleID: UUID
 
-    private struct Active {
+    fileprivate struct SpeedPoint: Codable, Sendable {
+        var kmh: Double
+        var at: Date
+    }
+
+    fileprivate struct Active: Codable, Sendable {
+        /// Set when the trip starts, so finishing a restored copy twice can't make two trips.
+        var id = UUID()
         var startedAt: Date
         var lastMovingAt: Date
         var distanceKm = 0.0
         /// The part of `distanceKm` that came from GPS speed.
         var gpsKm = 0.0
         var movingSeconds = 0.0
-        var lastSpeed: (kmh: Double, at: Date)?
+        var lastSpeed: SpeedPoint?
         var stoppedSince: Date?
         var maxSpeedKmh = 0.0
         var maxRPM: Double?
@@ -99,12 +106,30 @@ public struct TripRecorder: Sendable {
         var lastUpdate: Date
     }
 
+    /// A trip in progress, in a form that can be written to disk and picked up again.
+    public struct Snapshot: Codable, Sendable {
+        public let vehicleID: UUID
+        fileprivate let active: Active
+        public var tripID: UUID { active.id }
+    }
+
     private var active: Active?
     private var lastSeenSpeed: (kmh: Double, at: Date)?
 
     public init(vehicleID: UUID, settings: Settings = Settings()) {
         self.vehicleID = vehicleID
         self.settings = settings
+    }
+
+    /// Picks a saved trip back up, for when the app was closed partway through a drive.
+    public init(snapshot: Snapshot, settings: Settings = Settings()) {
+        self.init(vehicleID: snapshot.vehicleID, settings: settings)
+        active = snapshot.active
+    }
+
+    /// Nil when no trip is in progress.
+    public var snapshot: Snapshot? {
+        active.map { Snapshot(vehicleID: vehicleID, active: $0) }
     }
 
     /// Nil when no trip is in progress.
@@ -132,6 +157,15 @@ public struct TripRecorder: Sendable {
         return build(current, endedAt: current.lastMovingAt)
     }
 
+    /// Ends the trip if no speed has arrived for `endAfterStopped`: the car went quiet
+    /// (switched off, or in accessory mode), or the app was closed. Call it now and then,
+    /// because silence sends no readings. Returns nil if the trip goes on, or was too short
+    /// to keep (`isRecording` tells those apart).
+    public mutating func finishIfIdle(now: Date) -> RecordedTrip? {
+        guard let last = active?.lastSpeed, now.timeIntervalSince(last.at) >= settings.endAfterStopped else { return nil }
+        return finish()
+    }
+
     private mutating func ingest(_ reading: OBDReading, fromGPS: Bool) -> RecordedTrip? {
         if reading.pid == .speed { return ingestSpeed(reading, fromGPS: fromGPS) }
         guard var current = active else { return nil }
@@ -144,6 +178,12 @@ public struct TripRecorder: Sendable {
     private mutating func ingestSpeed(_ reading: OBDReading, fromGPS: Bool) -> RecordedTrip? {
         let kmh = reading.value
         let now = reading.timestamp
+        // Speed returning after a long silence belongs to a new drive, not the old one.
+        if let last = active?.lastSpeed, now.timeIntervalSince(last.at) >= settings.endAfterStopped {
+            let previous = finish()
+            _ = ingestSpeed(reading, fromGPS: fromGPS)
+            return previous
+        }
         defer { lastSeenSpeed = (kmh, now) }
 
         guard var current = active else {
@@ -156,15 +196,15 @@ public struct TripRecorder: Sendable {
                 accumulate(&started, from: previous, to: (kmh, now), fromGPS: fromGPS)
             }
             record(reading, into: &started)
-            started.lastSpeed = (kmh, now)
+            started.lastSpeed = SpeedPoint(kmh: kmh, at: now)
             active = started
             return nil
         }
 
         if let previous = current.lastSpeed {
-            accumulate(&current, from: previous, to: (kmh, now), fromGPS: fromGPS)
+            accumulate(&current, from: (previous.kmh, previous.at), to: (kmh, now), fromGPS: fromGPS)
         }
-        current.lastSpeed = (kmh, now)
+        current.lastSpeed = SpeedPoint(kmh: kmh, at: now)
         current.lastUpdate = max(current.lastUpdate, now)
         record(reading, into: &current)
 
@@ -228,7 +268,7 @@ public struct TripRecorder: Sendable {
             fuelUsed = first - last
         }
         return RecordedTrip(
-            id: UUID(), vehicleID: vehicleID, startedAt: trip.startedAt, endedAt: max(endedAt, trip.startedAt),
+            id: trip.id, vehicleID: vehicleID, startedAt: trip.startedAt, endedAt: max(endedAt, trip.startedAt),
             distanceMiles: miles, avgSpeedMph: avgSpeed, maxSpeedMph: trip.maxSpeedKmh / kilometersPerMile,
             maxRPM: trip.maxRPM, maxCoolantC: trip.maxCoolant, fuelUsedPercent: fuelUsed,
             distanceSource: Self.source(gpsKm: trip.gpsKm, totalKm: trip.distanceKm),

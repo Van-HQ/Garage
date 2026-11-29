@@ -20,6 +20,10 @@ final class TripController {
     private let queue: TripQueue
     private var recorder: TripRecorder?
     private let location = LocationSpeedSource()
+    private let activeFile = ActiveTripFile()
+    private var lastActiveSave: (tripID: UUID, at: Date)?
+    /// How often the trip in progress is written to disk.
+    private static let activeSaveInterval: TimeInterval = 15
     /// When the car last gave a speed reading. GPS speed is only used once this goes stale.
     private var lastCarSpeedAt: Date?
     /// How long the car can stay silent on speed before GPS fills in.
@@ -38,6 +42,14 @@ final class TripController {
         self.queue = queue
         self.vehicleID = UserDefaults.standard.string(forKey: Self.vehicleKey).flatMap(UUID.init(uuidString:))
 
+        // A trip the app was closed in the middle of. It carries on if the drive does;
+        // otherwise `closeIdleTrip` saves it once the vehicles have loaded.
+        if let saved = activeFile.load() {
+            recorder = TripRecorder(snapshot: saved)
+            progress = recorder?.progress
+            self.vehicleID = saved.vehicleID
+        }
+
         obd.onReadings = { [weak self] readings in self?.handle(readings) }
         obd.onConnect = { [weak self] in self?.location.start() }
         obd.onDisconnect = { [weak self] in
@@ -54,6 +66,13 @@ final class TripController {
                 UserDefaults.standard.set(true, forKey: Self.wipedSimulatedKey)
             }
             self.pending = await self.queue.all()
+        }
+        // A switched-off car sends nothing, so check on a clock whether the trip is over.
+        Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(30))
+                self?.closeIdleTrip()
+            }
         }
     }
 
@@ -84,9 +103,45 @@ final class TripController {
             // Only reachable between trips: the picker is locked while one is recording.
             recorder = TripRecorder(vehicleID: vehicle.id)
         }
+        let before = recorder?.snapshot?.tripID
         let finished = recorder?.ingest(readings, fromGPS: fromGPS)
+        settle(finished, previousTripID: before)
+        saveActiveTrip()
+    }
+
+    /// Ends the trip if the car has been silent too long. Safe to call any time.
+    func closeIdleTrip(now: Date = Date()) {
+        // Saving needs the vehicle's odometer, so wait until the vehicles have loaded.
+        guard store.hasLoaded, let tripID = recorder?.snapshot?.tripID else { return }
+        guard store.vehicles.contains(where: { $0.id == recorder?.vehicleID }) else {
+            // The vehicle was deleted: there is nothing to save this trip against.
+            recorder = nil
+            settle(nil, previousTripID: tripID)
+            return
+        }
+        let finished = recorder?.finishIfIdle(now: now)
+        settle(finished, previousTripID: tripID)
+    }
+
+    /// Writes the trip in progress to disk, at most every few seconds unless forced.
+    func saveActiveTrip(force: Bool = false) {
+        guard let snapshot = recorder?.snapshot else { return }
+        let now = Date()
+        if !force, let last = lastActiveSave, last.tripID == snapshot.tripID,
+           now.timeIntervalSince(last.at) < Self.activeSaveInterval { return }
+        activeFile.save(snapshot)
+        lastActiveSave = (snapshot.tripID, now)
+    }
+
+    /// Updates the screen after the recorder changed, and queues a trip that just finished.
+    private func settle(_ finished: RecordedTrip?, previousTripID: UUID?) {
         progress = recorder?.progress
-        if let finished { enqueue(finished) }
+        if let finished {
+            // Its saved copy is deleted once it is safely in the upload queue.
+            enqueue(finished)
+        } else if let previousTripID, recorder?.snapshot?.tripID != previousTripID {
+            activeFile.remove(tripID: previousTripID) // too short to keep
+        }
     }
 
     /// Throws away trips that haven't uploaded yet.
@@ -97,12 +152,9 @@ final class TripController {
 
     /// The user tapped End, or the adapter went away.
     func finishCurrentTrip() {
-        guard let finished = recorder?.finish() else {
-            progress = nil
-            return
-        }
-        progress = nil
-        enqueue(finished)
+        let before = recorder?.snapshot?.tripID
+        let finished = recorder?.finish()
+        settle(finished, previousTripID: before)
     }
 
     private func enqueue(_ trip: RecordedTrip) {
@@ -120,6 +172,7 @@ final class TripController {
         pending.append(item)
         Task {
             await queue.add(item)
+            activeFile.remove(tripID: item.trip.id)
             await syncPending()
         }
     }

@@ -78,11 +78,59 @@ final class TripRecorderTests: XCTestCase {
     func testGapsInTheDataAreNotCountedAsDriving() {
         var recorder = TripRecorder(vehicleID: vehicle)
         _ = recorder.ingest(steady(60, from: 0, to: 60))
-        // The adapter drops out for 5 minutes, then comes back at the same speed.
-        _ = recorder.ingest(steady(60, from: 360, to: 420))
+        // The adapter drops out for 2 minutes, then comes back at the same speed.
+        _ = recorder.ingest(steady(60, from: 180, to: 240))
         let trip = recorder.finish()!
         // Only the 120 seconds with data count: 60 km/h * 120 s = 2 km.
         XCTAssertEqual(trip.distanceMiles * kilometersPerMile, 2, accuracy: 0.01)
+    }
+
+    func testSilenceEndsTheTripOnlyAfterThreeMinutes() {
+        var recorder = TripRecorder(vehicleID: vehicle)
+        _ = recorder.ingest(steady(60, from: 0, to: 300))
+        // Other values still arriving don't keep a trip open without speed.
+        _ = recorder.ingest([reading(.rpm, 700, at: 470)])
+        XCTAssertNil(recorder.finishIfIdle(now: t0.addingTimeInterval(479)))
+        XCTAssertTrue(recorder.isRecording)
+        let trip = recorder.finishIfIdle(now: t0.addingTimeInterval(481))
+        XCTAssertEqual(trip?.endedAt, t0.addingTimeInterval(300))
+        XCTAssertFalse(recorder.isRecording)
+        XCTAssertNil(recorder.finishIfIdle(now: t0.addingTimeInterval(999)))
+    }
+
+    func testSpeedAfterALongSilenceStartsANewTrip() {
+        var recorder = TripRecorder(vehicleID: vehicle)
+        _ = recorder.ingest(steady(60, from: 0, to: 300))
+        let first = recorder.ingest([reading(.speed, 60, at: 3600)])
+        XCTAssertEqual(first?.endedAt, t0.addingTimeInterval(300))
+        XCTAssertTrue(recorder.isRecording)
+        XCTAssertEqual(recorder.progress?.startedAt, t0.addingTimeInterval(3600))
+    }
+
+    func testASavedTripCarriesOnWhereItLeftOff() throws {
+        var uninterrupted = TripRecorder(vehicleID: vehicle)
+        _ = uninterrupted.ingest(steady(60, from: 0, to: 600))
+
+        var before = TripRecorder(vehicleID: vehicle)
+        _ = before.ingest(steady(60, from: 0, to: 300) + [reading(.rpm, 2400, at: 100)])
+        let data = try JSONEncoder().encode(XCTUnwrap(before.snapshot))
+        let saved = try JSONDecoder().decode(TripRecorder.Snapshot.self, from: data)
+        var after = TripRecorder(snapshot: saved)
+        _ = after.ingest(steady(60, from: 301, to: 600))
+
+        let trip = try XCTUnwrap(after.finish())
+        XCTAssertEqual(trip.id, saved.tripID)
+        XCTAssertEqual(trip.vehicleID, vehicle)
+        XCTAssertEqual(trip.maxRPM, 2400)
+        XCTAssertEqual(trip.distanceMiles, try XCTUnwrap(uninterrupted.finish()).distanceMiles, accuracy: 0.0001)
+    }
+
+    func testFinishingTheSameSavedTripTwiceGivesTheSameID() throws {
+        var recorder = TripRecorder(vehicleID: vehicle)
+        _ = recorder.ingest(steady(60, from: 0, to: 300))
+        let saved = try XCTUnwrap(recorder.snapshot)
+        var one = TripRecorder(snapshot: saved), two = TripRecorder(snapshot: saved)
+        XCTAssertEqual(one.finish()?.id, two.finish()?.id)
     }
 
     func testTinyTripsAreDropped() {

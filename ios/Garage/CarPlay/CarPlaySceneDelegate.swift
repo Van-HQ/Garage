@@ -17,7 +17,14 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     private var presentedAlerts: Set<String> = []
     /// Everything that wants a full-screen pop-up (alerts, trip summary, reminders) waits here,
     /// so two arriving together can't collide: CarPlay shows one at a time.
-    private struct Modal { let title: String; let message: String }
+    private struct Modal {
+        let title: String
+        let message: String
+        /// Set for a trip summary, which counts as shown only once it is on screen.
+        var summary: TripSummary?
+    }
+    /// Trip summaries already waiting or on screen, so the timer doesn't queue one twice.
+    private var queuedSummaryIDs: Set<UUID> = []
     private var modalQueue: [Modal] = []
     private var isShowingModal = false
     private var refreshTimer: Timer?
@@ -45,6 +52,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         codesTemplate = nil
         presentedAlerts = []
         modalQueue = []
+        queuedSummaryIDs = []
         isShowingModal = false
     }
 
@@ -64,6 +72,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         let codes = makeCodesTemplate(services)
         codesTemplate = codes
         show([care, drive, codes])
+        services.trips.closeIdleTrip()
         collectModals(services)
         presentNextModal()
 
@@ -78,6 +87,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
                 self.tick += 1
                 guard self.tick % 4 == 0 else { return }
                 self.refreshCodes(services)
+                services.trips.closeIdleTrip()
                 self.collectModals(services)
                 self.presentNextModal()
             }
@@ -258,9 +268,9 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         }
 
         // The last trip, once. The drive usually ends after CarPlay has gone, so this shows next connect.
-        if let summary = CarPlayMemory.summaryToShow() {
-            CarPlayMemory.markShown(summary)
-            modalQueue.append(Modal(title: summary.title, message: summary.message))
+        if let summary = CarPlayMemory.summaryToShow(), !queuedSummaryIDs.contains(summary.tripID) {
+            queuedSummaryIDs.insert(summary.tripID)
+            modalQueue.append(Modal(title: summary.title, message: summary.message, summary: summary))
         }
 
         // Maintenance that has just become overdue, not everything that is overdue.
@@ -295,9 +305,14 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         // CPAlertTemplate has no separate body text, so the message rides in the title variants (longest first).
         let alert = CPAlertTemplate(titleVariants: ["\(next.title). \(next.message)", next.title], actions: [ok])
         controller.presentTemplate(alert, animated: true) { [weak self] success, _ in
-            guard !success else { return }
             Task { @MainActor in
-                self?.isShowingModal = false
+                if success {
+                    if let summary = next.summary { CarPlayMemory.markShown(summary) }
+                } else {
+                    self?.isShowingModal = false
+                    // Not shown, so let the next pass queue it again.
+                    if let summary = next.summary { self?.queuedSummaryIDs.remove(summary.tripID) }
+                }
             }
         }
     }

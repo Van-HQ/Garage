@@ -32,11 +32,17 @@ struct MainTabView: View {
         }
         .task {
             await store.refresh()
+            trips.closeIdleTrip()
             await trips.syncPending()
         }
         // Retry waiting trips each time the app comes back to the front.
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await trips.syncPending() } }
+            if phase == .active {
+                trips.closeIdleTrip()
+                Task { await trips.syncPending() }
+            } else if phase == .background {
+                trips.saveActiveTrip(force: true)
+            }
         }
     }
 

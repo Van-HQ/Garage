@@ -15,12 +15,12 @@ enum CarPlayMemory {
         defaults.set(try? JSONEncoder().encode(summary), forKey: summaryKey)
     }
 
-    /// The saved summary if it should be shown now: recent, and not shown before.
-    static func summaryToShow(now: Date = Date()) -> TripSummary? {
+    /// The saved summary, if it hasn't been shown yet.
+    static func summaryToShow() -> TripSummary? {
         guard let data = defaults.data(forKey: summaryKey),
               let summary = try? JSONDecoder().decode(TripSummary.self, from: data) else { return nil }
         let shown = defaults.string(forKey: shownKey).flatMap(UUID.init(uuidString:))
-        return TripSummaryRules.shouldShow(summary, alreadyShown: shown, now: now) ? summary : nil
+        return TripSummaryRules.shouldShow(summary, alreadyShown: shown) ? summary : nil
     }
 
     static func markShown(_ summary: TripSummary) {

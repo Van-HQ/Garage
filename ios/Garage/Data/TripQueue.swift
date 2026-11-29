@@ -65,3 +65,25 @@ actor TripQueue {
         try? data.write(to: fileURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 }
+
+/// The trip being recorded, kept on disk so closing the app doesn't lose it.
+/// Plain and synchronous, so saves and deletes happen in the order they're asked for.
+struct ActiveTripFile {
+    private let fileURL = TripQueue.defaultFileURL.deletingLastPathComponent().appendingPathComponent("active-trip.json")
+
+    func load() -> TripRecorder.Snapshot? {
+        try? JSONDecoder().decode(TripRecorder.Snapshot.self, from: Data(contentsOf: fileURL))
+    }
+
+    func save(_ snapshot: TripRecorder.Snapshot) {
+        guard let data = try? JSONEncoder().encode(snapshot) else { return }
+        // Readable while the phone is locked, which is when most driving happens.
+        try? data.write(to: fileURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
+    /// Deletes the saved copy of this trip, leaving a newer trip's copy alone.
+    func remove(tripID: UUID) {
+        guard load()?.tripID == tripID else { return }
+        try? FileManager.default.removeItem(at: fileURL)
+    }
+}

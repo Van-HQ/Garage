@@ -46,12 +46,8 @@ public struct TripSummary: Codable, Equatable, Sendable {
 }
 
 public enum TripSummaryRules {
-    /// A summary shows once, and only while it is recent. A trip from last week isn't news.
-    public static let maxAge: TimeInterval = 12 * 3600
-
-    public static func shouldShow(_ summary: TripSummary, alreadyShown: UUID?, now: Date = Date()) -> Bool {
-        guard summary.tripID != alreadyShown else { return false }
-        let age = now.timeIntervalSince(summary.endedAt)
-        return age >= 0 && age <= maxAge
+    /// A summary shows once. It waits as long as it takes for CarPlay to connect again.
+    public static func shouldShow(_ summary: TripSummary, alreadyShown: UUID?) -> Bool {
+        summary.tripID != alreadyShown
     }
 }

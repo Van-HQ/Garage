@@ -21,14 +21,14 @@ final class TripSummaryTests: XCTestCase {
         XCTAssertTrue(summary.headline.hasSuffix("1 h 35 min"))
     }
 
-    func testShowsOnceAndOnlyWhenRecent() {
+    func testShowsOnceHoweverOld() {
         let now = Date()
         let fresh = TripSummary(trip: trip(endedAt: now.addingTimeInterval(-600)), vehicleName: "Buddy")
-        XCTAssertTrue(TripSummaryRules.shouldShow(fresh, alreadyShown: nil, now: now))
-        XCTAssertFalse(TripSummaryRules.shouldShow(fresh, alreadyShown: fresh.tripID, now: now))
+        XCTAssertTrue(TripSummaryRules.shouldShow(fresh, alreadyShown: nil))
+        XCTAssertFalse(TripSummaryRules.shouldShow(fresh, alreadyShown: fresh.tripID))
 
-        let stale = TripSummary(trip: trip(endedAt: now.addingTimeInterval(-13 * 3600)), vehicleName: "Buddy")
-        XCTAssertFalse(TripSummaryRules.shouldShow(stale, alreadyShown: nil, now: now))
+        let older = TripSummary(trip: trip(endedAt: now.addingTimeInterval(-13 * 3600)), vehicleName: "Buddy")
+        XCTAssertTrue(TripSummaryRules.shouldShow(older, alreadyShown: nil))
     }
 }
 
