@@ -3,7 +3,9 @@ import Foundation
 /// What one CarPlay dial shows. The rules live here so they can be tested; the app only draws them.
 public struct CarPlayGauge: Equatable, Sendable {
     public enum Kind: CaseIterable, Sendable {
-        case speed, rpm, coolant, fuel, battery, load
+        /// In screen order. CarPlay's grid takes eight at most, which a wide screen shows as two rows
+        /// of four: driving on top, temperatures and levels below.
+        case speed, rpm, throttle, load, coolant, intake, fuel, battery
 
         public var pid: OBDPID {
             switch self {
@@ -13,6 +15,8 @@ public struct CarPlayGauge: Equatable, Sendable {
             case .fuel: .fuelLevel
             case .battery: .controlModuleVoltage
             case .load: .engineLoad
+            case .throttle: .throttlePosition
+            case .intake: .intakeAirTemperature
             }
         }
     }
@@ -49,6 +53,8 @@ public struct CarPlayGauge: Equatable, Sendable {
         case .fuel: (name, unit) = ("Fuel", "tank")
         case .battery: (name, unit) = ("Battery", "volts")
         case .load: (name, unit) = ("Engine load", "load")
+        case .throttle: (name, unit) = ("Throttle", "open")
+        case .intake: (name, unit) = ("Intake air", "°F")
         }
         guard let raw, raw.isFinite else {
             return CarPlayGauge(kind: kind, title: name, value: "–", unit: unit, fraction: 0, tone: .idle)
@@ -100,9 +106,13 @@ public struct CarPlayGauge: Equatable, Sendable {
             } else {
                 tone = .good
             }
-        case .load:
+        case .load, .throttle:
             text = whole(raw) + "%"
             fraction = raw / 100
+        case .intake:
+            let fahrenheit = raw * 9 / 5 + 32
+            text = whole(fahrenheit)
+            fraction = fahrenheit / 160
         }
         return CarPlayGauge(kind: kind, title: title, value: text, unit: unit,
                             fraction: (min(1, max(0, fraction)) * 100).rounded() / 100, tone: tone)

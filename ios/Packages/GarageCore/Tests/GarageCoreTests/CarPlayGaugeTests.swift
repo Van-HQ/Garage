@@ -9,6 +9,12 @@ final class CarPlayGaugeTests: XCTestCase {
         XCTAssertEqual(CarPlayGauge.make(.fuel, raw: 67.1).value, "67%")
     }
 
+    func testEightGaugesFillTwoRowsOfFour() {
+        XCTAssertEqual(CarPlayGauge.Kind.allCases, [.speed, .rpm, .throttle, .load, .coolant, .intake, .fuel, .battery])
+        XCTAssertEqual(CarPlayGauge.make(.throttle, raw: 14.2).value, "14%")
+        XCTAssertEqual(CarPlayGauge.make(.intake, raw: 25).value, "77")
+    }
+
     func testMissingReadingIsIdle() {
         let gauge = CarPlayGauge.make(.rpm, raw: nil)
         XCTAssertEqual(gauge.value, "–")
