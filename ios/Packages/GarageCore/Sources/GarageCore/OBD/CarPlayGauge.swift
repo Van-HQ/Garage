@@ -3,21 +3,52 @@ import Foundation
 /// What one CarPlay dial shows. The rules live here so they can be tested; the app only draws them.
 public struct CarPlayGauge: Equatable, Sendable {
     public enum Kind: CaseIterable, Sendable {
-        /// In screen order. CarPlay's grid takes eight at most, which a wide screen shows as two rows
-        /// of four: driving on top, temperatures and levels below.
-        case speed, rpm, throttle, load, coolant, intake, fuel, battery
+        case coolant, oil, boost, manifold, barometric, airflow, fuelRate, battery
+        case throttle, load, intake, fuel, shortTrim, longTrim, tripMiles, tripTime
+    }
 
-        public var pid: OBDPID {
+    /// The two gauge screens. CarPlay's grid takes eight at most, which a wide screen shows as
+    /// two rows of four. Speed and RPM are left out: the truck's own dash has them.
+    public enum Screen: CaseIterable, Sendable {
+        case engine, drive
+
+        public var title: String { self == .engine ? "Engine" : "Drive" }
+
+        public var kinds: [Kind] {
             switch self {
-            case .speed: .speed
-            case .rpm: .rpm
-            case .coolant: .coolantTemperature
-            case .fuel: .fuelLevel
-            case .battery: .controlModuleVoltage
-            case .load: .engineLoad
-            case .throttle: .throttlePosition
-            case .intake: .intakeAirTemperature
+            case .engine: [.coolant, .oil, .boost, .manifold, .barometric, .airflow, .fuelRate, .battery]
+            case .drive: [.throttle, .load, .intake, .fuel, .shortTrim, .longTrim, .tripMiles, .tripTime]
             }
+        }
+    }
+
+    /// The number a dial is drawn from, in OBD units (kPa for boost, miles and seconds for the trip).
+    /// Nil if the car hasn't answered, or, for the trip, nothing is being recorded.
+    public static func raw(_ kind: Kind, reading: (OBDPID) -> Double?,
+                           trip: (miles: Double, seconds: TimeInterval)?) -> Double? {
+        switch kind {
+        case .coolant: reading(.coolantTemperature)
+        case .oil: reading(.engineOilTemperature)
+        case .boost:
+            // Pressure above the air outside. Negative is vacuum.
+            if let manifold = reading(.intakeManifoldPressure), let outside = reading(.barometricPressure) {
+                manifold - outside
+            } else {
+                nil
+            }
+        case .manifold: reading(.intakeManifoldPressure)
+        case .barometric: reading(.barometricPressure)
+        case .airflow: reading(.massAirFlow)
+        case .fuelRate: reading(.fuelRate)
+        case .battery: reading(.controlModuleVoltage)
+        case .throttle: reading(.throttlePosition)
+        case .load: reading(.engineLoad)
+        case .intake: reading(.intakeAirTemperature)
+        case .fuel: reading(.fuelLevel)
+        case .shortTrim: reading(.shortTermFuelTrim)
+        case .longTrim: reading(.longTermFuelTrim)
+        case .tripMiles: trip?.miles
+        case .tripTime: trip?.seconds
         }
     }
 
@@ -41,20 +72,28 @@ public struct CarPlayGauge: Equatable, Sendable {
     /// Coolant below this (°C, about 160 °F) is still warming up.
     public static let coolantWarmCelsius = 71.0
 
-    /// `raw` is in OBD units (km/h, °C, %, volts). `coolantHot` is the alert state,
+    /// `value` comes from `raw(_:reading:trip:)`. `coolantHot` is the alert state,
     /// so the dial stays red until the engine has properly cooled.
     public static func make(_ kind: Kind, raw: Double?, coolantHot: Bool = false) -> CarPlayGauge {
         let name: String
         let unit: String
         switch kind {
-        case .speed: (name, unit) = ("Speed", "mph")
-        case .rpm: (name, unit) = ("RPM", "rpm")
-        case .coolant: (name, unit) = ("Coolant", "°F")
-        case .fuel: (name, unit) = ("Fuel", "tank")
+        case .coolant: (name, unit) = ("Engine temp", "°F")
+        case .oil: (name, unit) = ("Oil temp", "°F")
+        case .boost: (name, unit) = ("Boost", "psi")
+        case .manifold: (name, unit) = ("Manifold", "psi")
+        case .barometric: (name, unit) = ("Barometric", "psi")
+        case .airflow: (name, unit) = ("Air flow", "g/s")
+        case .fuelRate: (name, unit) = ("Fuel rate", "gal/h")
         case .battery: (name, unit) = ("Battery", "volts")
-        case .load: (name, unit) = ("Engine load", "load")
         case .throttle: (name, unit) = ("Throttle", "open")
+        case .load: (name, unit) = ("Engine load", "load")
         case .intake: (name, unit) = ("Intake air", "°F")
+        case .fuel: (name, unit) = ("Fuel", "tank")
+        case .shortTrim: (name, unit) = ("Short trim", "fuel")
+        case .longTrim: (name, unit) = ("Long trim", "fuel")
+        case .tripMiles: (name, unit) = ("Trip", "mi")
+        case .tripTime: (name, unit) = ("Trip time", (raw ?? 0) >= 3600 ? "h:mm" : "min")
         }
         guard let raw, raw.isFinite else {
             return CarPlayGauge(kind: kind, title: name, value: "–", unit: unit, fraction: 0, tone: .idle)
@@ -65,22 +104,15 @@ public struct CarPlayGauge: Equatable, Sendable {
         let text: String
         let fraction: Double
         switch kind {
-        case .speed:
-            let mph = raw * 0.621371
-            text = whole(mph)
-            fraction = mph / 120
-        case .rpm:
-            text = whole(raw)
-            fraction = raw / 6000
         case .coolant:
             let fahrenheit = raw * 9 / 5 + 32
             text = whole(fahrenheit)
             // Starts at 40 °F so a cold engine still shows some blue.
             fraction = (fahrenheit - 40) / 220
             if coolantHot || raw >= DriveAlerts.coolantHotCelsius {
-                (title, tone) = ("Coolant · HOT", .danger)
+                (title, tone) = ("Engine · HOT", .danger)
             } else if raw < coolantWarmCelsius {
-                (title, tone) = ("Coolant · warming", .cold)
+                (title, tone) = ("Engine · warming", .cold)
             } else {
                 tone = .good
             }
@@ -113,9 +145,50 @@ public struct CarPlayGauge: Equatable, Sendable {
             let fahrenheit = raw * 9 / 5 + 32
             text = whole(fahrenheit)
             fraction = fahrenheit / 160
+        case .oil:
+            let fahrenheit = raw * 9 / 5 + 32
+            text = whole(fahrenheit)
+            fraction = (fahrenheit - 40) / 260
+        case .boost:
+            let psi = raw * psiPerKilopascal
+            text = oneDecimal(psi)
+            fraction = psi / 22
+        case .manifold:
+            let psi = raw * psiPerKilopascal
+            text = oneDecimal(psi)
+            fraction = psi / 37 // the most this reading can say
+        case .barometric:
+            let psi = raw * psiPerKilopascal
+            text = oneDecimal(psi)
+            fraction = psi / 16
+        case .airflow:
+            text = raw >= 100 ? whole(raw) : oneDecimal(raw)
+            fraction = raw / 250
+        case .fuelRate:
+            let gallons = raw * 0.264172
+            text = oneDecimal(gallons)
+            fraction = gallons / 10
+        case .shortTrim, .longTrim:
+            // Zero sits in the middle of the arc.
+            text = (raw > 0.05 ? "+" : "") + oneDecimal(raw) + "%"
+            fraction = (raw + 25) / 50
+        case .tripMiles:
+            text = oneDecimal(raw)
+            fraction = raw / 100
+        case .tripTime:
+            let minutes = Int(raw) / 60
+            text = minutes >= 60 ? String(format: "%d:%02d", minutes / 60, minutes % 60) : String(minutes)
+            fraction = raw / 7200
         }
         return CarPlayGauge(kind: kind, title: title, value: text, unit: unit,
                             fraction: (min(1, max(0, fraction)) * 100).rounded() / 100, tone: tone)
+    }
+
+    private static let psiPerKilopascal = 0.145038
+
+    private static func oneDecimal(_ value: Double) -> String {
+        let text = String(format: "%.1f", value)
+        return text == "-0.0" ? "0.0" : text
     }
 
     private static func whole(_ value: Double) -> String {

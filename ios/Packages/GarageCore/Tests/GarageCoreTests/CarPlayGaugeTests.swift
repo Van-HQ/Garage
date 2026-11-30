@@ -3,27 +3,55 @@ import XCTest
 
 final class CarPlayGaugeTests: XCTestCase {
     func testConvertsUnits() {
-        XCTAssertEqual(CarPlayGauge.make(.speed, raw: 100).value, "62")
+        XCTAssertEqual(CarPlayGauge.make(.oil, raw: 90).value, "194")
         XCTAssertEqual(CarPlayGauge.make(.coolant, raw: 50).value, "122")
         XCTAssertEqual(CarPlayGauge.make(.battery, raw: 13.83).value, "13.8")
         XCTAssertEqual(CarPlayGauge.make(.fuel, raw: 67.1).value, "67%")
+        XCTAssertEqual(CarPlayGauge.make(.manifold, raw: 101).value, "14.6")
+        XCTAssertEqual(CarPlayGauge.make(.fuelRate, raw: 10).value, "2.6")
+        XCTAssertEqual(CarPlayGauge.make(.shortTrim, raw: 2.34).value, "+2.3%")
+        XCTAssertEqual(CarPlayGauge.make(.tripTime, raw: 725).value, "12")
+        XCTAssertEqual(CarPlayGauge.make(.tripTime, raw: 3900).value, "1:05")
+        XCTAssertEqual(CarPlayGauge.make(.tripTime, raw: 3900).unit, "h:mm")
     }
 
-    func testEightGaugesFillTwoRowsOfFour() {
-        XCTAssertEqual(CarPlayGauge.Kind.allCases, [.speed, .rpm, .throttle, .load, .coolant, .intake, .fuel, .battery])
-        XCTAssertEqual(CarPlayGauge.make(.throttle, raw: 14.2).value, "14%")
-        XCTAssertEqual(CarPlayGauge.make(.intake, raw: 25).value, "77")
+    func testBoostIsPressureAboveOutsideAir() {
+        func boost(_ values: [OBDPID: Double]) -> Double? {
+            CarPlayGauge.raw(.boost, reading: { values[$0] }, trip: nil)
+        }
+        XCTAssertEqual(boost([.intakeManifoldPressure: 181, .barometricPressure: 101]), 80)
+        XCTAssertEqual(CarPlayGauge.make(.boost, raw: 80).value, "11.6")
+        XCTAssertEqual(CarPlayGauge.make(.boost, raw: -60).value, "-8.7")
+        XCTAssertEqual(CarPlayGauge.make(.boost, raw: -60).fraction, 0)
+        XCTAssertNil(boost([.intakeManifoldPressure: 181]))
+    }
+
+    func testTwoScreensOfEightWithNoRepeatsOrSpeed() {
+        let all = CarPlayGauge.Screen.allCases.flatMap(\.kinds)
+        XCTAssertEqual(CarPlayGauge.Screen.allCases.map(\.kinds.count), [8, 8])
+        XCTAssertEqual(all, CarPlayGauge.Kind.allCases)
+    }
+
+    func testTripDialsAreIdleWhenNothingIsRecording() {
+        XCTAssertNil(CarPlayGauge.raw(.tripMiles, reading: { _ in 1 }, trip: nil))
+        XCTAssertEqual(CarPlayGauge.raw(.tripTime, reading: { _ in nil }, trip: (2, 90)), 90)
+    }
+
+    func testFuelRateDecodes() {
+        XCTAssertEqual(OBDPID.fuelRate.command, "015E")
+        XCTAssertEqual(OBDPID.fuelRate.decode([0x01, 0x2C]), 15) // (256 + 44) / 20 litres an hour
+        XCTAssertNil(OBDPID.fuelRate.decode([0x01]))
     }
 
     func testMissingReadingIsIdle() {
-        let gauge = CarPlayGauge.make(.rpm, raw: nil)
+        let gauge = CarPlayGauge.make(.airflow, raw: nil)
         XCTAssertEqual(gauge.value, "–")
         XCTAssertEqual(gauge.tone, .idle)
         XCTAssertEqual(gauge.fraction, 0)
     }
 
     func testArcStaysInRange() {
-        XCTAssertEqual(CarPlayGauge.make(.rpm, raw: 9000).fraction, 1)
+        XCTAssertEqual(CarPlayGauge.make(.airflow, raw: 900).fraction, 1)
         XCTAssertEqual(CarPlayGauge.make(.coolant, raw: -20).fraction, 0)
     }
 
@@ -34,7 +62,7 @@ final class CarPlayGaugeTests: XCTestCase {
     func testCoolantColors() {
         XCTAssertEqual(CarPlayGauge.make(.coolant, raw: 50).tone, .cold)
         XCTAssertEqual(CarPlayGauge.make(.coolant, raw: 90).tone, .good)
-        XCTAssertEqual(CarPlayGauge.make(.coolant, raw: 112).title, "Coolant · HOT")
+        XCTAssertEqual(CarPlayGauge.make(.coolant, raw: 112).title, "Engine · HOT")
         // Still red while the alert hasn't cleared.
         XCTAssertEqual(CarPlayGauge.make(.coolant, raw: 107, coolantHot: true).tone, .danger)
     }
@@ -49,6 +77,6 @@ final class CarPlayGaugeTests: XCTestCase {
     }
 
     func testTinyChangesDoNotRedraw() {
-        XCTAssertEqual(CarPlayGauge.make(.rpm, raw: 1300.1), CarPlayGauge.make(.rpm, raw: 1300.3))
+        XCTAssertEqual(CarPlayGauge.make(.airflow, raw: 130.1), CarPlayGauge.make(.airflow, raw: 130.3))
     }
 }

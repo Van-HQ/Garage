@@ -7,10 +7,14 @@ import GarageCore
 /// It reads the same `AppServices` the phone UI uses, so both always agree.
 final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate {
     private var interfaceController: CPInterfaceController?
-    private var driveTemplate: CPGridTemplate?
-    private var gaugeButtons: [CPGridButton] = []
-    /// What each dial currently shows, so only dials that changed are redrawn.
-    private var shownGauges: [CarPlayGauge] = []
+    /// One gauge screen and what each of its dials currently shows, so only dials that changed are redrawn.
+    private struct GaugeGrid {
+        let screen: CarPlayGauge.Screen
+        let template: CPGridTemplate
+        var buttons: [CPGridButton]
+        var shown: [CarPlayGauge]
+    }
+    private var gaugeGrids: [GaugeGrid] = []
     private var tick = 0
     private var codesTemplate: CPListTemplate?
     /// Drive alerts already queued this session, so each problem interrupts the driver once.
@@ -46,9 +50,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         refreshTimer?.invalidate()
         refreshTimer = nil
         self.interfaceController = nil
-        driveTemplate = nil
-        gaugeButtons = []
-        shownGauges = []
+        gaugeGrids = []
         codesTemplate = nil
         presentedAlerts = []
         modalQueue = []
@@ -67,11 +69,10 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         if !services.store.hasLoaded { await services.store.refresh() }
 
         let care = careTemplate(services)
-        let drive = makeDriveTemplate(services)
-        driveTemplate = drive
+        gaugeGrids = CarPlayGauge.Screen.allCases.map { makeGaugeGrid($0, services) }
         let codes = makeCodesTemplate(services)
         codesTemplate = codes
-        show([care, drive, codes])
+        show([care] + gaugeGrids.map(\.template) + [codes])
         services.trips.closeIdleTrip()
         // Showing up on CarPlay means the driver is in the car.
         services.obd.allowAutoConnect()
@@ -86,7 +87,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         refreshTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
-                self.refreshDrive(services)
+                self.refreshGauges(services)
                 self.tick += 1
                 // Every 30 s, in case the car wasn't ready the first time or the link dropped.
                 if self.tick % 60 == 0, services.store.hasLoaded { services.obd.autoConnect() }
@@ -100,7 +101,9 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     }
 
     private func show(_ templates: [CPTemplate]) {
-        let root: CPTemplate = templates.count == 1 ? templates[0] : CPTabBarTemplate(templates: templates)
+        // CarPlay sets how many tabs an app may have, and going over it is a crash.
+        let root: CPTemplate = templates.count == 1 ? templates[0]
+            : CPTabBarTemplate(templates: Array(templates.prefix(CPTabBarTemplate.maximumTabCount)))
         interfaceController?.setRootTemplate(root, animated: false, completion: nil)
     }
 
@@ -153,43 +156,48 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     }
 
     @MainActor
-    private func makeDriveTemplate(_ services: AppServices) -> CPGridTemplate {
-        shownGauges = gauges(services)
-        gaugeButtons = shownGauges.map(button)
-        // In a tab bar, a grid's title is the tab's label, so it must stay "Drive".
-        let template = CPGridTemplate(title: "Drive", gridButtons: gaugeButtons)
-        template.tabTitle = "Drive"
-        template.tabImage = UIImage(systemName: "gauge.with.dots.needle.67percent")
-        return template
+    private func makeGaugeGrid(_ screen: CarPlayGauge.Screen, _ services: AppServices) -> GaugeGrid {
+        let shown = gauges(screen, services)
+        let buttons = shown.map(button)
+        // In a tab bar, a grid's title is the tab's label, so it must stay the screen's name.
+        let template = CPGridTemplate(title: screen.title, gridButtons: buttons)
+        template.tabTitle = screen.title
+        template.tabImage = UIImage(systemName: screen == .engine ? "engine.combustion" : "gauge.with.dots.needle.67percent")
+        return GaugeGrid(screen: screen, template: template, buttons: buttons, shown: shown)
     }
 
     @MainActor
-    private func refreshDrive(_ services: AppServices) {
-        guard let template = driveTemplate else { return }
-        let current = gauges(services)
-        let changed = current.indices.filter { current[$0] != shownGauges[$0] }
-        guard !changed.isEmpty else { return }
-        shownGauges = current
-        if #available(iOS 26.0, *) {
-            for index in changed {
-                gaugeButtons[index].updateImage(gaugeImage(current[index]))
-                gaugeButtons[index].updateTitleVariants([current[index].title])
+    private func refreshGauges(_ services: AppServices) {
+        for slot in gaugeGrids.indices {
+            let current = gauges(gaugeGrids[slot].screen, services)
+            let changed = current.indices.filter { current[$0] != gaugeGrids[slot].shown[$0] }
+            guard !changed.isEmpty else { continue }
+            gaugeGrids[slot].shown = current
+            if #available(iOS 26.0, *) {
+                for index in changed {
+                    gaugeGrids[slot].buttons[index].updateImage(gaugeImage(current[index]))
+                    gaugeGrids[slot].buttons[index].updateTitleVariants([current[index].title])
+                }
+            } else {
+                gaugeGrids[slot].buttons = current.map(button)
+                gaugeGrids[slot].template.updateGridButtons(gaugeGrids[slot].buttons)
             }
-        } else {
-            gaugeButtons = current.map(button)
-            template.updateGridButtons(gaugeButtons)
         }
     }
 
     @MainActor
-    private func gauges(_ services: AppServices) -> [CarPlayGauge] {
+    private func gauges(_ screen: CarPlayGauge.Screen, _ services: AppServices) -> [CarPlayGauge] {
         let obd = services.obd
         let connected = if case .connected = obd.state { true } else { false }
         let hot = obd.alerts.contains { $0.kind == .coolantHot }
-        var gauges = CarPlayGauge.Kind.allCases.map { kind in
-            CarPlayGauge.make(kind, raw: connected ? obd.value(kind.pid) : nil, coolantHot: hot)
+        let trip = services.trips.progress.map {
+            (miles: $0.distanceMiles, seconds: $0.lastUpdate.timeIntervalSince($0.startedAt))
         }
-        // The grid has no title of its own, so the first label carries the connection status.
+        var gauges = screen.kinds.map { kind in
+            CarPlayGauge.make(kind, raw: CarPlayGauge.raw(kind, reading: { connected ? obd.value($0) : nil }, trip: trip),
+                              coolantHot: hot)
+        }
+        // A grid has no title of its own, so the first label carries the connection status.
         if !connected {
             gauges[0].title = obd.state == .connecting ? "Connecting…" : "Not connected"
         }

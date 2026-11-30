@@ -20,11 +20,12 @@ public enum OBDPID: UInt8, CaseIterable, Sendable, Codable {
     case controlModuleVoltage = 0x42
     case ambientAirTemperature = 0x46
     case engineOilTemperature = 0x5C
+    case fuelRate = 0x5E
 
     /// How many data bytes the reply carries.
     public var byteCount: Int {
         switch self {
-        case .rpm, .controlModuleVoltage, .massAirFlow, .runTime: 2
+        case .rpm, .controlModuleVoltage, .massAirFlow, .runTime, .fuelRate: 2
         default: 1
         }
     }
@@ -55,6 +56,8 @@ public enum OBDPID: UInt8, CaseIterable, Sendable, Codable {
             return a * 256 + Double(bytes[1])
         case .controlModuleVoltage:
             return (a * 256 + Double(bytes[1])) / 1000
+        case .fuelRate:
+            return (a * 256 + Double(bytes[1])) / 20 // litres per hour
         }
     }
 
@@ -84,6 +87,8 @@ public enum OBDPID: UInt8, CaseIterable, Sendable, Codable {
             return word(value)
         case .controlModuleVoltage:
             return word(value * 1000)
+        case .fuelRate:
+            return word(value * 20)
         }
     }
 }
@@ -112,10 +117,10 @@ public struct OBDSamplingPlan: Sendable {
     }
 
     public static let standard = OBDSamplingPlan(
-        fastPIDs: [.rpm, .speed, .throttlePosition, .engineLoad],
+        fastPIDs: [.rpm, .speed, .throttlePosition, .engineLoad, .intakeManifoldPressure, .massAirFlow],
         slowPIDs: [.coolantTemperature, .intakeAirTemperature, .shortTermFuelTrim, .longTermFuelTrim, .fuelLevel, .controlModuleVoltage,
          // Not every car answers these; a "NO DATA" reply is skipped, so only what the car supports shows up.
-         .intakeManifoldPressure, .timingAdvance, .massAirFlow, .runTime, .barometricPressure, .ambientAirTemperature, .engineOilTemperature],
+         .timingAdvance, .runTime, .barometricPressure, .ambientAirTemperature, .engineOilTemperature, .fuelRate],
         fastInterval: 0.5,
         slowInterval: 5
     )

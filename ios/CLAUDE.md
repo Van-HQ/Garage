@@ -40,8 +40,8 @@ Native SwiftUI port of the Garage web app (Next.js in the repo root). Personal u
 - Code: `Garage/CarPlay/CarPlaySceneDelegate.swift` (Care list + live Drive tabs), routed by `Garage/App/AppDelegate.swift`. The scene manifest is in `project.yml`.
 - Simulator builds pick up `Garage/Garage.entitlements` automatically. Test with the Simulator's I/O > External Displays > CarPlay.
 - Device builds do not use the entitlement until the matching profile exists. Once Apple's approved category is on the App ID and a profile is generated, add `CODE_SIGN_ENTITLEMENTS = Garage/Garage.entitlements` to `Config/Config.local.xcconfig`. The key in the entitlements file must match the approved category, or signing fails.
-- Drive tab: a `CPGridTemplate` of eight dials (the most it takes; CarPlay sets their size and layout) (`GarageCore/OBD/CarPlayGauge.swift` has the rules, `Garage/CarPlay/GaugeImage.swift` draws them), refreshed every 0.5 s, only changed dials. Personal project, so Apple's 10 s refresh guideline is deliberately not followed. A grid's title renames its tab, so connection status goes in the first dial's label.
-- Tabs: Care, Drive, Codes. `OBDSession` asks the connected car for trouble codes every 60 s and keeps `alerts` (hot coolant at 110 °C / 230 °F, or a trouble code the car reports). The rules live in `GarageCore/OBD/DriveAlerts.swift`. CarPlay shows each alert once as a full-screen `CPAlertTemplate`; an alert can fire again after its cause clears.
+- Engine and Drive tabs: each a `CPGridTemplate` of eight dials (the most it takes; CarPlay sets their size and layout). No speed or RPM: the truck's dash has them. (`GarageCore/OBD/CarPlayGauge.swift` has the rules, `Garage/CarPlay/GaugeImage.swift` draws them), refreshed every 0.5 s, only changed dials. Personal project, so Apple's 10 s refresh guideline is deliberately not followed. A grid's title renames its tab, so connection status goes in the first dial's label.
+- Tabs: Care, Engine, Drive, Codes. `OBDSession` asks the connected car for trouble codes every 60 s and keeps `alerts` (hot coolant at 110 °C / 230 °F, or a trouble code the car reports). The rules live in `GarageCore/OBD/DriveAlerts.swift`. CarPlay shows each alert once as a full-screen `CPAlertTemplate`; an alert can fire again after its cause clears.
 
 ## GPS distance fallback
 
@@ -60,7 +60,7 @@ Native SwiftUI port of the Garage web app (Next.js in the repo root). Personal u
 
 ## CarPlay pop-ups
 
-- Tabs: Care (open check-engine codes first), Drive, Codes. Everything that wants a full-screen pop-up goes through one queue in `CarPlaySceneDelegate` (drive alerts, last trip summary, newly overdue maintenance), so they never collide.
+- Tabs: Care (open check-engine codes first), Engine, Drive, Codes. Everything that wants a full-screen pop-up goes through one queue in `CarPlaySceneDelegate` (drive alerts, last trip summary, newly overdue maintenance), so they never collide.
 - The trip summary is saved when a trip ends (`CarPlayMemory`) and shown once, however old; it counts as shown only after CarPlay presents it. A drive normally ends after CarPlay disconnects, so it usually appears on the next connection.
 - Maintenance pop-ups fire on the change to overdue, not on every connect. The first run only records a baseline.
 - Open codes: every code read is reconciled into `dtc_events` (new codes added, codes the car no longer reports cleared), so Care and CarPlay show them without the adapter.

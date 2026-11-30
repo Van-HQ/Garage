@@ -71,6 +71,8 @@ public enum SimulatedDrive {
             return 101
         case .ambientAirTemperature:
             return 21
+        case .fuelRate:
+            return kmh < 1 ? 0.9 : max(0.8, 1 + kmh * 0.09 + accel * 1.5)
         case .engineOilTemperature:
             return min(95, 20 + elapsed * 0.2)
         }

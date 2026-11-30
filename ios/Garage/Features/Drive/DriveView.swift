@@ -61,6 +61,10 @@ struct DriveView: View {
         if let map = obd.value(.intakeManifoldPressure) { tile("Manifold pressure", map * 0.145038, unit: "psi", symbol: "gauge.medium", decimals: 1) }
         if let timing = obd.value(.timingAdvance) { tile("Timing advance", timing, unit: "°", symbol: "timer", decimals: 1, signed: true) }
         if let baro = obd.value(.barometricPressure) { tile("Barometric", baro * 0.145038, unit: "psi", symbol: "barometer", decimals: 1) }
+        if let manifold = obd.value(.intakeManifoldPressure), let outside = obd.value(.barometricPressure) {
+            tile("Boost", (manifold - outside) * 0.145038, unit: "psi", symbol: "gauge.high", decimals: 1)
+        }
+        if let rate = obd.value(.fuelRate) { tile("Fuel rate", rate * 0.264172, unit: "gal/h", symbol: "drop", decimals: 1) }
         if let run = obd.value(.runTime) { tile("Engine run time", run / 60, unit: "min", symbol: "clock") }
     }
 
