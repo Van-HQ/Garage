@@ -105,6 +105,7 @@ final class TripController {
         }
         let before = recorder?.snapshot?.tripID
         let finished = recorder?.ingest(readings, fromGPS: fromGPS)
+        if finished != nil { DiagnosticsLog.shared.note("closing trip: stopped for 3 minutes, or speed came back after a long gap") }
         settle(finished, previousTripID: before)
         saveActiveTrip()
     }
@@ -120,6 +121,7 @@ final class TripController {
             return
         }
         let finished = recorder?.finishIfIdle(now: now)
+        if finished != nil { DiagnosticsLog.shared.note("closing trip: no speed reading for 3 minutes") }
         settle(finished, previousTripID: tripID)
     }
 
@@ -137,6 +139,8 @@ final class TripController {
     private func settle(_ finished: RecordedTrip?, previousTripID: UUID?) {
         progress = recorder?.progress
         if let finished {
+            let miles = finished.distanceMiles.formatted(.number.precision(.fractionLength(1)))
+            DiagnosticsLog.shared.note("trip saved: \(miles) mi, last moving \(finished.endedAt.formatted(date: .omitted, time: .standard))")
             // Its saved copy is deleted once it is safely in the upload queue.
             enqueue(finished)
         } else if let previousTripID, recorder?.snapshot?.tripID != previousTripID {
@@ -166,6 +170,7 @@ final class TripController {
     func finishCurrentTrip() {
         let before = recorder?.snapshot?.tripID
         let finished = recorder?.finish()
+        if finished != nil { DiagnosticsLog.shared.note("closing trip: adapter disconnected or End trip tapped") }
         settle(finished, previousTripID: before)
     }
 

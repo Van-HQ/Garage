@@ -84,16 +84,23 @@ final class OBDSession {
                     }
                     switch state {
                     case .connected:
+                        DiagnosticsLog.shared.adapterConnected()
                         self.hasConnected = true
                         self.startCodePolling()
                         self.onConnect?()
                     case .disconnected, .failed:
+                        if case .failed = state {
+                            DiagnosticsLog.shared.adapterEnded("lost the connection")
+                        } else {
+                            DiagnosticsLog.shared.adapterEnded("disconnected")
+                        }
                         self.stopCodePolling()
                         // A try that never connected must not end a trip waiting to carry on.
                         if self.hasConnected { self.onDisconnect?() }
                     default: break
                     }
                 case .readings(let readings):
+                    DiagnosticsLog.shared.readingArrived()
                     for reading in readings { self.latest[reading.pid] = reading }
                     self.checkCoolant(in: readings)
                     self.onReadings?(readings)
@@ -107,6 +114,7 @@ final class OBDSession {
     }
 
     func stop() {
+        DiagnosticsLog.shared.adapterEnded("stopped by you")
         stoppedByUser = true
         if hasConnected { onDisconnect?() }
         hasConnected = false
@@ -118,6 +126,11 @@ final class OBDSession {
     }
 
     func value(_ pid: OBDPID) -> Double? { latest[pid]?.value }
+
+    /// Seconds since the car last answered with anything, or nil before its first answer.
+    var dataAge: TimeInterval? {
+        latest.values.map(\.timestamp).max().map { Date().timeIntervalSince($0) }
+    }
 
     // MARK: Alerts and trouble codes
 

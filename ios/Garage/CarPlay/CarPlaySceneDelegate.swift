@@ -200,6 +200,9 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         // A grid has no title of its own, so the first label carries the connection status.
         if !connected {
             gauges[0].title = obd.state == .connecting ? "Connecting…" : "Not connected"
+        } else if let age = obd.dataAge, age >= 5 {
+            // The truck has gone quiet: say for how long, in steps of 5 s so the label isn't redrawn every tick.
+            gauges[0].title = "No data \(Int(age) / 5 * 5)s"
         }
         return gauges
     }

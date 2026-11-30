@@ -189,6 +189,13 @@ private struct DriveDataSettingsView: View {
             } footer: {
                 Text("Off reads a real Bluetooth OBD-II adapter plugged into the car. On plays a made-up drive, for trying the app without one.")
             }
+            Section {
+                NavigationLink { ConnectionLogView() } label: {
+                    Label("Connection log", systemImage: "list.bullet.rectangle")
+                }
+            } footer: {
+                Text("Notes when the truck stops answering, when the app is paused, and when trips close. Send it if CarPlay freezes.")
+            }
         }
         .onChange(of: useSimulator) { _, simulated in
             obd.use(AppServices.makeSource(simulated: simulated))
@@ -259,5 +266,32 @@ private extension Color {
         var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
         UIColor(self).getRed(&r, green: &g, blue: &b, alpha: &a)
         return (UInt32((r * 255).rounded()) << 16) | (UInt32((g * 255).rounded()) << 8) | UInt32((b * 255).rounded())
+    }
+}
+
+/// What `DiagnosticsLog` has recorded, newest first, to read or send.
+private struct ConnectionLogView: View {
+    @State private var text = ""
+
+    var body: some View {
+        ScrollView {
+            Text(text.isEmpty ? "Nothing logged yet." : text)
+                .font(.system(size: 12, design: .monospaced))
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding()
+        }
+        .navigationTitle("Connection log")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                ShareLink(item: text)
+                Button("Clear", role: .destructive) {
+                    DiagnosticsLog.shared.clear()
+                    text = ""
+                }
+            }
+        }
+        .onAppear { text = DiagnosticsLog.shared.text }
     }
 }
