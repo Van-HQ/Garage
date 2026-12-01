@@ -5,7 +5,7 @@ import GarageCore
 
 /// The CarPlay screen: a tab bar with the care list and live drive data.
 /// It reads the same `AppServices` the phone UI uses, so both always agree.
-final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate {
+final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate, CPTabBarTemplateDelegate {
     private var interfaceController: CPInterfaceController?
     /// One gauge screen and what each of its dials currently shows, so only dials that changed are redrawn.
     private struct GaugeGrid {
@@ -16,6 +16,12 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     }
     private var gaugeGrids: [GaugeGrid] = []
     private var tick = 0
+    /// What the last 30 seconds of CarPlay refreshing did, for the connection log.
+    private var windowStart = Date()
+    private var gridPushes = 0
+    private var dialsPushed = 0
+    /// Set when a tab is opened, so its dials are redrawn even if their values haven't changed.
+    private var redrawAll = false
     private var codesTemplate: CPListTemplate?
     /// Drive alerts already queued this session, so each problem interrupts the driver once.
     private var presentedAlerts: Set<String> = []
@@ -90,7 +96,15 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
                 self.refreshGauges(services)
                 self.tick += 1
                 // Every 30 s, in case the car wasn't ready the first time or the link dropped.
-                if self.tick % 60 == 0, services.store.hasLoaded { services.obd.autoConnect() }
+                if self.tick % 60 == 0 {
+                    DiagnosticsLog.shared.carPlayRefresh(
+                        seconds: Int(Date().timeIntervalSince(self.windowStart)),
+                        pushes: self.gridPushes, dials: self.dialsPushed, dataAge: services.obd.dataAge)
+                    self.windowStart = Date()
+                    self.gridPushes = 0
+                    self.dialsPushed = 0
+                    if services.store.hasLoaded { services.obd.autoConnect() }
+                }
                 guard self.tick % 4 == 0 else { return }
                 self.refreshCodes(services)
                 services.trips.closeIdleTrip()
@@ -102,8 +116,14 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
 
     private func show(_ templates: [CPTemplate]) {
         // CarPlay sets how many tabs an app may have, and going over it is a crash.
-        let root: CPTemplate = templates.count == 1 ? templates[0]
-            : CPTabBarTemplate(templates: Array(templates.prefix(CPTabBarTemplate.maximumTabCount)))
+        let root: CPTemplate
+        if templates.count == 1 {
+            root = templates[0]
+        } else {
+            let bar = CPTabBarTemplate(templates: Array(templates.prefix(CPTabBarTemplate.maximumTabCount)))
+            bar.delegate = self
+            root = bar
+        }
         interfaceController?.setRootTemplate(root, animated: false, completion: nil)
     }
 
@@ -170,19 +190,18 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     private func refreshGauges(_ services: AppServices) {
         for slot in gaugeGrids.indices {
             let current = gauges(gaugeGrids[slot].screen, services)
-            let changed = current.indices.filter { current[$0] != gaugeGrids[slot].shown[$0] }
+            let changed = redrawAll ? Array(current.indices)
+                : current.indices.filter { current[$0] != gaugeGrids[slot].shown[$0] }
             guard !changed.isEmpty else { continue }
             gaugeGrids[slot].shown = current
-            if #available(iOS 26.0, *) {
-                for index in changed {
-                    gaugeGrids[slot].buttons[index].updateImage(gaugeImage(current[index]))
-                    gaugeGrids[slot].buttons[index].updateTitleVariants([current[index].title])
-                }
-            } else {
-                gaugeGrids[slot].buttons = current.map(button)
-                gaugeGrids[slot].template.updateGridButtons(gaugeGrids[slot].buttons)
-            }
+            // Replace the whole set instead of editing dials one by one: if the car screen ignores
+            // single-dial edits, this still reaches it.
+            gaugeGrids[slot].buttons = current.map(button)
+            gaugeGrids[slot].template.updateGridButtons(gaugeGrids[slot].buttons)
+            gridPushes += 1
+            dialsPushed += changed.count
         }
+        redrawAll = false
     }
 
     @MainActor
@@ -330,6 +349,15 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
                     if let summary = next.summary { self?.queuedSummaryIDs.remove(summary.tripID) }
                 }
             }
+        }
+    }
+}
+
+extension CarPlaySceneDelegate {
+    func tabBarTemplate(_ tabBarTemplate: CPTabBarTemplate, didSelect selectedTemplate: CPTemplate) {
+        Task { @MainActor in
+            DiagnosticsLog.shared.note("CarPlay tab: \(selectedTemplate.tabTitle ?? "?")")
+            self.redrawAll = true
         }
     }
 }

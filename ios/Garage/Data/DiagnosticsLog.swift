@@ -10,7 +10,7 @@ final class DiagnosticsLog {
     static let shared = DiagnosticsLog()
 
     private static let key = "diagnostics.log.v1"
-    private static let maxLines = 400
+    private static let maxLines = 1000
     /// A gap between clock ticks this long means the app was paused (its timers stopped).
     private static let pausedAfter: TimeInterval = 20
     /// No truck data for this long, while the app was running, counts as a stall.
@@ -45,6 +45,12 @@ final class DiagnosticsLog {
     func clear() {
         lines = []
         UserDefaults.standard.removeObject(forKey: Self.key)
+    }
+
+    /// Once every 30 s while CarPlay is up: whether the refresh timer ran on time and how much it sent.
+    func carPlayRefresh(seconds: Int, pushes: Int, dials: Int, dataAge: TimeInterval?) {
+        let age = dataAge.map { String(format: "%.1f s", $0) } ?? "none"
+        note("CarPlay refresh: \(pushes) updates (\(dials) dials) in \(seconds) s, truck data \(age) old")
     }
 
     // MARK: Adapter
