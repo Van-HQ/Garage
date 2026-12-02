@@ -47,6 +47,7 @@ Native SwiftUI port of the Garage web app (Next.js in the repo root). Personal u
 
 - `Garage/Data/LocationSpeedSource.swift` supplies GPS speed while an OBD connection is up. `TripController` uses it only when the car hasn't reported speed for 5 s, so the two sources never double-count. A trip's `distance_source` is `obd`, `gps` or `mixed`.
 - Needs the "location" background mode (in `project.yml`) so GPS keeps running with the phone locked.
+- Also needs "bluetooth-central": without it the adapter stopped answering about 8 s after Garage left the CarPlay screen with the phone locked, then dropped, which ended the trip and split one drive in two (log of 2026-12-02).
 
 ## Ending and saving trips
 
