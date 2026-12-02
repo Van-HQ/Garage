@@ -144,3 +144,15 @@ final class ELM327SourceTests: XCTestCase {
         XCTAssertTrue(refused)
     }
 }
+
+final class SupportedPIDTests: XCTestCase {
+    func testReadsTheBitmask() {
+        // First bit is PID 01, last is PID 20.
+        XCTAssertEqual(ELM327.parseSupportedPIDs("41 00 80 10 00 01", base: 0), [0x01, 0x0C, 0x20])
+    }
+
+    func testCombinesModulesAndIgnoresNoData() {
+        XCTAssertEqual(ELM327.parseSupportedPIDs("41 80 02 00 00 00\r41 80 00 00 00 01", base: 0x80), [0x87, 0xA0])
+        XCTAssertEqual(ELM327.parseSupportedPIDs("NO DATA", base: 0x60), [])
+    }
+}

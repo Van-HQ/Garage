@@ -170,6 +170,17 @@ public final class ELM327Source: OBDDataSource, @unchecked Sendable {
 
     // MARK: Diagnostics
 
+    /// Every live-data PID the car says it can answer. For the log, to explain an empty gauge.
+    public func readSupportedPIDs() async throws -> [UInt8] {
+        var supported: [UInt8] = []
+        for base: UInt8 in [0x00, 0x20, 0x40, 0x60, 0x80] {
+            // Each block's last bit says whether the next block exists.
+            guard base == 0 || supported.contains(base) else { break }
+            supported += ELM327.parseSupportedPIDs(try await submit(String(format: "01%02X", base)), base: base)
+        }
+        return supported
+    }
+
     public func readFreezeFrame() async throws -> FreezeFrame? {
         guard let code = ELM327.parseFreezeFrameCode(try await submit("020200")) else { return nil }
         // Asked for together, so they all go out in one turn of the polling loop instead of one per turn.

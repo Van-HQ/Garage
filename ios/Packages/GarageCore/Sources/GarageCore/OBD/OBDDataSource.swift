@@ -35,4 +35,11 @@ public protocol OBDDataSource: Sendable {
 
     /// The emissions self-tests the car has, and whether each has finished.
     func readReadiness() async throws -> [ReadinessMonitor]
+
+    /// The live-data PIDs the car says it can answer. Empty when unknown.
+    func readSupportedPIDs() async throws -> [UInt8]
+}
+
+public extension OBDDataSource {
+    func readSupportedPIDs() async throws -> [UInt8] { [] }
 }

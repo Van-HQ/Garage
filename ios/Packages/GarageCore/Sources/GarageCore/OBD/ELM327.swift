@@ -40,6 +40,27 @@ public enum ELM327 {
         return nil
     }
 
+    /// Reads a "which readings do you support" reply (0100, 0120, ...): four bytes, one bit for
+    /// each of the 32 PIDs after `base`. Combines the replies of every module that answered.
+    public static func parseSupportedPIDs(_ reply: String, base: UInt8) -> [UInt8] {
+        var mask: UInt32 = 0
+        for line in reply.split(whereSeparator: \.isNewline) {
+            let text = line.trimmingCharacters(in: .whitespaces)
+            guard !text.isEmpty, text.allSatisfy({ $0.isHexDigit || $0 == " " }) else { continue }
+            let bytes = hexBytes(in: text)
+            guard bytes.count >= 6, let marker = (0...(bytes.count - 6)).first(where: { bytes[$0] == 0x41 && bytes[$0 + 1] == base })
+            else { continue }
+            mask |= bytes[(marker + 2)..<(marker + 6)].reduce(0) { $0 << 8 | UInt32($1) }
+        }
+        var pids: [UInt8] = []
+        for offset in 1...32 {
+            let bit: UInt32 = 1 << UInt32(32 - offset)
+            let pid = Int(base) + offset
+            if mask & bit != 0, pid <= 255 { pids.append(UInt8(pid)) }
+        }
+        return pids
+    }
+
     /// Reads a stored-codes reply (service 03), such as "43 01 33 00 00 00 00".
     /// Zero pairs are padding and are skipped. Handles one line per responding module.
     public static func parseTroubleCodes(_ reply: String) -> [String] {

@@ -87,6 +87,7 @@ final class OBDSession {
                         DiagnosticsLog.shared.adapterConnected()
                         self.hasConnected = true
                         self.startCodePolling()
+                        self.logSupportedPIDs()
                         self.onConnect?()
                     case .disconnected, .failed:
                         if case .failed = state {
@@ -130,6 +131,14 @@ final class OBDSession {
     /// Seconds since the car last answered with anything, or nil before its first answer.
     var dataAge: TimeInterval? {
         latest.values.map(\.timestamp).max().map { Date().timeIntervalSince($0) }
+    }
+
+    /// Notes which readings the car says it has, so an empty gauge can be explained from the log.
+    private func logSupportedPIDs() {
+        Task { [source] in
+            guard let pids = try? await source.readSupportedPIDs(), !pids.isEmpty else { return }
+            DiagnosticsLog.shared.note("truck supports PIDs: " + pids.map { String(format: "%02X", $0) }.joined(separator: " "))
+        }
     }
 
     // MARK: Alerts and trouble codes
