@@ -176,7 +176,9 @@ public final class ELM327Source: OBDDataSource, @unchecked Sendable {
         for base: UInt8 in [0x00, 0x20, 0x40, 0x60, 0x80] {
             // Each block's last bit says whether the next block exists.
             guard base == 0 || supported.contains(base) else { break }
-            supported += ELM327.parseSupportedPIDs(try await submit(String(format: "01%02X", base)), base: base)
+            // A later block that gets no answer must not lose the ones already read.
+            guard let reply = try? await submit(String(format: "01%02X", base)) else { break }
+            supported += ELM327.parseSupportedPIDs(reply, base: base)
         }
         return supported
     }
