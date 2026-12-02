@@ -46,12 +46,12 @@ Native SwiftUI port of the Garage web app (Next.js in the repo root). Personal u
 ## GPS distance fallback
 
 - `Garage/Data/LocationSpeedSource.swift` supplies GPS speed while an OBD connection is up. `TripController` uses it only when the car hasn't reported speed for 5 s, so the two sources never double-count. A trip's `distance_source` is `obd`, `gps` or `mixed`.
-- Needs the "location" background mode (in `project.yml`) so GPS keeps running with the phone locked.
+- Needs the "location" background mode (in `project.yml`) so GPS keeps running with the phone locked. GPS also stays on while a trip is held after an adapter drop, until the trip closes.
 - Also needs "bluetooth-central": without it the adapter stopped answering about 8 s after Garage left the CarPlay screen with the phone locked, then dropped, which ended the trip and split one drive in two (log of 2026-12-02).
 
 ## Ending and saving trips
 
-- A trip ends by itself after 3 minutes stopped or with no speed data, or when the adapter disconnects. `TripController.closeIdleTrip` handles silence (every 30 s, on app open, and from CarPlay).
+- A trip ends by itself after 3 minutes stopped or with no speed data, or sooner when the engine is off while stopped: 0 RPM for 10 s, or a connected car answering nothing for 30 s (`TripRecorder.engineOff`). Stop / End trip ends it at once. A dropped adapter does not: the trip is held, reconnect is retried every 15 s, and only GPS speed of 15 km/h or more counts meanwhile. `TripController.closeIdleTrip` runs every 5 s, on app open, and from CarPlay. (The 2024 Tacoma TRD Sport is assumed to have no engine auto stop-start; owner reports only.)
 - The trip in progress is written to `active-trip.json` (`ActiveTripFile`) so closing the app doesn't lose it.
 
 ## Connecting and settings

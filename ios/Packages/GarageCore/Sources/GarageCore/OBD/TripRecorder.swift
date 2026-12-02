@@ -61,6 +61,11 @@ public struct TripRecorder: Sendable {
         public var stoppedKmh = 1.0
         /// A stop this long ends the trip.
         public var endAfterStopped: TimeInterval = 180
+        /// Stopped with the engine reading 0 RPM this long ends the trip.
+        public var engineOffAfter: TimeInterval = 10
+        /// Stopped with a connected car answering nothing this long ends the trip. Longer than an
+        /// adapter that has stopped answering takes to be dropped (about 18 s).
+        public var carSilentAfter: TimeInterval = 30
         /// One saved sample of each value per this many seconds.
         public var sampleInterval: TimeInterval = 15
         /// Gaps in the speed data longer than this aren't counted as driving.
@@ -96,6 +101,8 @@ public struct TripRecorder: Sendable {
         var movingSeconds = 0.0
         var lastSpeed: SpeedPoint?
         var stoppedSince: Date?
+        /// Since when the engine has read 0 RPM. Nil while it is running or unknown.
+        var rpmZeroSince: Date?
         var maxSpeedKmh = 0.0
         var maxRPM: Double?
         var maxCoolant: Double?
@@ -164,6 +171,20 @@ public struct TripRecorder: Sendable {
     public mutating func finishIfIdle(now: Date) -> RecordedTrip? {
         guard let last = active?.lastSpeed, now.timeIntervalSince(last.at) >= settings.endAfterStopped else { return nil }
         return finish()
+    }
+
+    public enum EngineOff: Equatable, Sendable {
+        case rpmZero, carSilent
+    }
+
+    /// Whether the engine has been switched off, which ends a trip sooner than the three-minute
+    /// rule. Only ever true while stopped. Ask only while the adapter is connected;
+    /// `carSilentFor` is how long since the car answered with anything.
+    public func engineOff(now: Date, carSilentFor: TimeInterval?) -> EngineOff? {
+        guard let current = active, let speed = current.lastSpeed, speed.kmh < settings.movingKmh else { return nil }
+        if let since = current.rpmZeroSince, now.timeIntervalSince(since) >= settings.engineOffAfter { return .rpmZero }
+        if let silent = carSilentFor, silent >= settings.carSilentAfter { return .carSilent }
+        return nil
     }
 
     private mutating func ingest(_ reading: OBDReading, fromGPS: Bool) -> RecordedTrip? {
@@ -237,7 +258,9 @@ public struct TripRecorder: Sendable {
     private func record(_ reading: OBDReading, into trip: inout Active) {
         switch reading.pid {
         case .speed: trip.maxSpeedKmh = max(trip.maxSpeedKmh, reading.value)
-        case .rpm: trip.maxRPM = max(trip.maxRPM ?? reading.value, reading.value)
+        case .rpm:
+            trip.maxRPM = max(trip.maxRPM ?? reading.value, reading.value)
+            trip.rpmZeroSince = reading.value > 0 ? nil : (trip.rpmZeroSince ?? reading.timestamp)
         case .coolantTemperature: trip.maxCoolant = max(trip.maxCoolant ?? reading.value, reading.value)
         case .fuelLevel:
             if trip.firstFuel == nil { trip.firstFuel = reading.value }

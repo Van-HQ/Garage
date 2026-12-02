@@ -10,7 +10,7 @@ final class OBDSession {
     private(set) var state: OBDConnectionState = .disconnected
     private(set) var latest: [OBDPID: OBDReading] = [:]
 
-    private(set) var source: OBDDataSource
+    let source: OBDDataSource
     private var task: Task<Void, Never>?
 
     /// Stored trouble codes from the latest read, such as ["P0456"].
@@ -32,21 +32,14 @@ final class OBDSession {
     var onCodes: (@MainActor ([String]) -> Void)?
     /// Called when the adapter connects and starts delivering readings.
     var onConnect: (() -> Void)?
-    /// Called when the connection ends: stopped by the user, dropped, or failed.
-    var onDisconnect: (() -> Void)?
+    /// Called when the connection ends. True when the user stopped it; false when it dropped or failed.
+    var onDisconnect: ((_ byUser: Bool) -> Void)?
 
     init(source: OBDDataSource) {
         self.source = source
     }
 
     var isActive: Bool { task != nil }
-
-    /// Switches between the real adapter and the simulator. Stops any running connection first.
-    func use(_ newSource: OBDDataSource) {
-        if isActive { stop() }
-        source = newSource
-        stoppedByUser = false
-    }
 
     // MARK: Connecting
 
@@ -97,7 +90,7 @@ final class OBDSession {
                         }
                         self.stopCodePolling()
                         // A try that never connected must not end a trip waiting to carry on.
-                        if self.hasConnected { self.onDisconnect?() }
+                        if self.hasConnected { self.onDisconnect?(false) }
                     default: break
                     }
                 case .readings(let readings):
@@ -117,7 +110,8 @@ final class OBDSession {
     func stop() {
         DiagnosticsLog.shared.adapterEnded("stopped by you")
         stoppedByUser = true
-        if hasConnected { onDisconnect?() }
+        // Even between retries: Stop also ends a trip being held for a reconnect.
+        onDisconnect?(true)
         hasConnected = false
         stopCodePolling()
         task?.cancel()

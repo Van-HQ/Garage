@@ -195,6 +195,28 @@ final class TripRecorderTests: XCTestCase {
         XCTAssertNil(trip.fuelUsedPercent)
     }
 
+    func testEngineOffNeedsZeroRPMForAWhileAndBeingStopped() {
+        var recorder = TripRecorder(vehicleID: vehicle)
+        _ = recorder.ingest(steady(60, from: 0, to: 300) + [reading(.rpm, 2000, at: 300)])
+        _ = recorder.ingest([reading(.speed, 0, at: 301), reading(.rpm, 0, at: 301)])
+        XCTAssertNil(recorder.engineOff(now: t0.addingTimeInterval(305), carSilentFor: 1))
+        XCTAssertEqual(recorder.engineOff(now: t0.addingTimeInterval(311), carSilentFor: 1), .rpmZero)
+        // The engine starting again clears it.
+        _ = recorder.ingest([reading(.rpm, 700, at: 312)])
+        XCTAssertNil(recorder.engineOff(now: t0.addingTimeInterval(330), carSilentFor: 1))
+    }
+
+    func testASilentCarMeansEngineOffOnlyWhenStopped() {
+        var moving = TripRecorder(vehicleID: vehicle)
+        _ = moving.ingest(steady(60, from: 0, to: 300))
+        XCTAssertNil(moving.engineOff(now: t0.addingTimeInterval(400), carSilentFor: 100))
+
+        var stopped = TripRecorder(vehicleID: vehicle)
+        _ = stopped.ingest(steady(60, from: 0, to: 300) + [reading(.speed, 0, at: 301)])
+        XCTAssertNil(stopped.engineOff(now: t0.addingTimeInterval(320), carSilentFor: 19))
+        XCTAssertEqual(stopped.engineOff(now: t0.addingTimeInterval(332), carSilentFor: 31), .carSilent)
+    }
+
     func testBackToBackTripsAreSeparate() {
         var recorder = TripRecorder(vehicleID: vehicle)
         _ = recorder.ingest(steady(60, from: 0, to: 300))

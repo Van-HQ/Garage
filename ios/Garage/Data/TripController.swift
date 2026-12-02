@@ -26,6 +26,10 @@ final class TripController {
     private static let activeSaveInterval: TimeInterval = 15
     /// When the car last gave a speed reading. GPS speed is only used once this goes stale.
     private var lastCarSpeedAt: Date?
+    /// Set while a trip is being held open after the adapter dropped, waiting for it to come back.
+    private var heldSince: Date?
+    /// While held, only GPS speed this fast counts, so walking away from the car doesn't extend the trip.
+    private static let heldDrivingKmh = 15.0
     /// How long the car can stay silent on speed before GPS fills in.
     private static let carSpeedStaleAfter: TimeInterval = 5
     private static let vehicleKey = "drive.vehicleID"
@@ -51,12 +55,8 @@ final class TripController {
         }
 
         obd.onReadings = { [weak self] readings in self?.handle(readings) }
-        obd.onConnect = { [weak self] in self?.location.start() }
-        obd.onDisconnect = { [weak self] in
-            self?.location.stop()
-            self?.lastCarSpeedAt = nil
-            self?.finishCurrentTrip()
-        }
+        obd.onConnect = { [weak self] in self?.adapterConnected() }
+        obd.onDisconnect = { [weak self] byUser in self?.adapterEnded(byUser: byUser) }
         location.onSpeed = { [weak self] reading in self?.handleGPS(reading) }
         Task { [weak self] in
             guard let self else { return }
@@ -69,9 +69,13 @@ final class TripController {
         }
         // A switched-off car sends nothing, so check on a clock whether the trip is over.
         Task { [weak self] in
+            var beat = 0
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(30))
-                self?.closeIdleTrip()
+                try? await Task.sleep(for: .seconds(5))
+                guard let self else { return }
+                self.closeIdleTrip()
+                beat += 1
+                if beat % 3 == 0, self.heldSince != nil { self.obd.autoConnect() }
             }
         }
     }
@@ -81,6 +85,29 @@ final class TripController {
     }
 
     var isRecording: Bool { progress != nil }
+
+    // MARK: The adapter coming and going
+
+    private func adapterConnected() {
+        location.start()
+        if heldSince != nil, recorder?.snapshot != nil { DiagnosticsLog.shared.note("adapter back; trip continues") }
+        heldSince = nil
+    }
+
+    /// Stop ends the trip. A dropped adapter holds it: GPS keeps running (which also keeps the app
+    /// awake to reconnect), and the three-minute rule ends it if the drive doesn't carry on.
+    private func adapterEnded(byUser: Bool) {
+        lastCarSpeedAt = nil
+        if !byUser, recorder?.snapshot != nil {
+            heldSince = Date()
+            DiagnosticsLog.shared.note("adapter dropped during a trip; holding it for a reconnect")
+            saveActiveTrip(force: true)
+            return
+        }
+        heldSince = nil
+        location.stop()
+        finishCurrentTrip()
+    }
 
     // MARK: Recording
 
@@ -92,6 +119,7 @@ final class TripController {
     /// GPS speed counts only when the car isn't reporting its own, so the two never double-count.
     private func handleGPS(_ reading: OBDReading) {
         if let last = lastCarSpeedAt, reading.timestamp.timeIntervalSince(last) < Self.carSpeedStaleAfter { return }
+        if heldSince != nil, reading.value < Self.heldDrivingKmh { return }
         ingest([reading], fromGPS: true)
     }
 
@@ -120,6 +148,11 @@ final class TripController {
             settle(nil, previousTripID: tripID)
             return
         }
+        if case .connected = obd.state, let off = recorder?.engineOff(now: now, carSilentFor: obd.dataAge) {
+            DiagnosticsLog.shared.note("closing trip: engine off (\(off == .rpmZero ? "RPM 0" : "car stopped answering"))")
+            settle(recorder?.finish(), previousTripID: tripID)
+            return
+        }
         let finished = recorder?.finishIfIdle(now: now)
         if finished != nil { DiagnosticsLog.shared.note("closing trip: no speed reading for 3 minutes") }
         settle(finished, previousTripID: tripID)
@@ -138,6 +171,11 @@ final class TripController {
     /// Updates the screen after the recorder changed, and queues a trip that just finished.
     private func settle(_ finished: RecordedTrip?, previousTripID: UUID?) {
         progress = recorder?.progress
+        // The held trip is over, so stop waiting for the adapter and stop GPS.
+        if heldSince != nil, finished != nil || recorder?.snapshot == nil {
+            heldSince = nil
+            location.stop()
+        }
         if let finished {
             let miles = finished.distanceMiles.formatted(.number.precision(.fractionLength(1)))
             DiagnosticsLog.shared.note("trip saved: \(miles) mi, last moving \(finished.endedAt.formatted(date: .omitted, time: .standard))")
@@ -166,11 +204,11 @@ final class TripController {
         pending = await queue.all()
     }
 
-    /// The user tapped End, or the adapter went away.
+    /// The user tapped End or Stop.
     func finishCurrentTrip() {
         let before = recorder?.snapshot?.tripID
         let finished = recorder?.finish()
-        if finished != nil { DiagnosticsLog.shared.note("closing trip: adapter disconnected or End trip tapped") }
+        if finished != nil { DiagnosticsLog.shared.note("closing trip: stopped or End trip tapped") }
         settle(finished, previousTripID: before)
     }
 
