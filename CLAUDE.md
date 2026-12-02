@@ -23,10 +23,20 @@ Verified against the repo on 2026-11-15: table names, RLS, and storage paths mat
 - Tweak list: Claude Doc "Garage Tweaks" (https://claude.ai/artifact/H7KC76c17EGpK8D5WgPNX6). Never recreate it.
 - Design canvas: "Garage Design" (https://claude.ai/artifact/3ZJBxuALy947Q1bvTKBu7W). Put UI mockups and other design work there, not in repo files.
 - Add each requested change under its area heading as `[ ]` open.
-- When you build something, mark it `[~]` and add a yellow note as its own paragraph directly below the item: bold yellow "Pending Test & Approval.", then what was built, the commit, what is untested. Never put notes in the tweak's own line. Only I mark things done: once I say an item passed, delete its line and note. Never leave `[x]`.
+- When you build something, mark it `[~]` and add a yellow note as its own paragraph directly below the item: bold yellow "Pending Test & Approval.", then what was built, the commit, what is untested. Never put notes in the tweak's own line. Only I mark things done (see Finished section below). Never mark `[x]` or move an item on your own.
 - `[?]` is for decisions: mock options in Garage Design first and wait for my pick.
 - Re-read the doc before every edit. Don't reword my items. Update the "Last updated · Tokens used · Check" line each edit.
 - Full rules live in memory (garage-tweaks-doc-rules).
+
+### Tweaks doc: Finished section (decided 2026-12-01)
+- Keep the doc's existing area sections and order. One "Finished" section sits at the very bottom, below everything else, for features that are built and that I've approved.
+- Built work stays in its own section, marked "Pending Test & Approval", until I confirm it.
+- When I confirm an item (I say it works, or write "Looks good, clear it!" under it), move it from its section to Finished:
+  - The line becomes `[x]`, starting with the section it came from, e.g. "Drive: rest timer".
+  - Its yellow note says what was done, the date I confirmed it, the commits, and where the code lives.
+  - Remove my "looks good" note.
+  - Don't delete confirmed items yourself.
+- Why: every night another agent reads what each Claude agent built and wrote that day, reviews it, and then clears Finished. Each Finished note must say enough for that review. Anything in Finished may be gone by morning, so never rely on it as the record: CLAUDE.md, the project's notes and git are the record.
 - If the Claude Docs or artifact tools aren't available in this session, say so. Don't guess at the doc's contents.
 
 ## Compact Instructions
