@@ -30,13 +30,15 @@ struct GarageApp: App {
 struct AppServices {
     let auth: AuthModel
     let store: GarageStore
-    /// Live vehicle data. The simulator for now; the Bluetooth adapter slots in here later.
+    /// Live vehicle data from the Bluetooth adapter.
     let obd: OBDSession
     let trips: TripController
 
     init(auth: AuthModel, store: GarageStore) {
         self.auth = auth
         self.store = store
+        // The old "Simulated drive" switch is gone; forget what it was set to.
+        UserDefaults.standard.removeObject(forKey: "obd.useSimulator")
         let obd = OBDSession(source: Self.makeSource(simulated: Self.wantsSimulator))
         self.obd = obd
         let trips = TripController(obd: obd, store: store)
@@ -60,15 +62,8 @@ struct AppServices {
         #endif
     }
 
-    static let simulatorKey = "obd.useSimulator"
-
-    /// Demo mode always simulates. Otherwise the Settings switch decides; it starts off, meaning a real adapter.
-    static var wantsSimulator: Bool {
-        #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-demo") { return true }
-        #endif
-        return UserDefaults.standard.bool(forKey: simulatorKey)
-    }
+    /// Only `-demo` simulates; everything else reads the real adapter.
+    static var wantsSimulator: Bool { isDemo }
 
     static func makeSource(simulated: Bool) -> OBDDataSource {
         simulated

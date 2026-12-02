@@ -147,7 +147,7 @@ private struct GarageSettingsView: View {
 
     var body: some View {
         Form {
-            Section(store.vehicles.isEmpty ? "Vehicles" : "Vehicles · tap one to edit") {
+            Section("Vehicles") {
                 ForEach(store.vehicles) { vehicle in
                     NavigationLink {
                         EditVehicleView(vehicle: vehicle)
@@ -179,16 +179,8 @@ private struct GarageSettingsView: View {
 }
 
 private struct DriveDataSettingsView: View {
-    @Environment(OBDSession.self) private var obd
-    @AppStorage(AppServices.simulatorKey) private var useSimulator = false
-
     var body: some View {
         Form {
-            Section {
-                Toggle("Simulated drive", isOn: $useSimulator)
-            } footer: {
-                Text("Off reads a real Bluetooth OBD-II adapter plugged into the car. On plays a made-up drive, for trying the app without one.")
-            }
             Section {
                 NavigationLink { ConnectionLogView() } label: {
                     Label("CarPlay Log", systemImage: "list.bullet.rectangle")
@@ -196,9 +188,6 @@ private struct DriveDataSettingsView: View {
             } footer: {
                 Text("Notes when the truck stops answering, when the app is paused, and when trips close. Send it if CarPlay freezes.")
             }
-        }
-        .onChange(of: useSimulator) { _, simulated in
-            obd.use(AppServices.makeSource(simulated: simulated))
         }
         .navigationTitle("Drive Data")
         .navigationBarTitleDisplayMode(.inline)
