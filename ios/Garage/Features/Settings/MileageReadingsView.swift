@@ -22,7 +22,7 @@ struct MileageReadingsView: View {
         .overlay {
             if store.snapshot.mileageLogs.isEmpty { ContentUnavailableView("No readings", systemImage: "gauge") }
         }
-        .navigationTitle("Mileage readings")
+        .navigationTitle("Mileage Readings")
         .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog("Delete this reading?", isPresented: Binding(get: { doomed != nil }, set: { if !$0 { doomed = nil } }),
                             titleVisibility: .visible, presenting: doomed) { reading in

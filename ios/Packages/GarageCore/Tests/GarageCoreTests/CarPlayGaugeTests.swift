@@ -50,6 +50,11 @@ final class CarPlayGaugeTests: XCTestCase {
         XCTAssertEqual(gauge.fraction, 0)
     }
 
+    func testLabelsOfferTheLongNameFirst() {
+        XCTAssertEqual(CarPlayGauge.make(.coolant, raw: 90).titleVariants, ["Engine Temperature", "Engine Temp"])
+        XCTAssertEqual(CarPlayGauge.make(.airflow, raw: 1).titleVariants, ["Air Flow"])
+    }
+
     func testArcStaysInRange() {
         XCTAssertEqual(CarPlayGauge.make(.airflow, raw: 900).fraction, 1)
         XCTAssertEqual(CarPlayGauge.make(.coolant, raw: -20).fraction, 0)
@@ -72,7 +77,7 @@ final class CarPlayGaugeTests: XCTestCase {
         XCTAssertEqual(CarPlayGauge.make(.fuel, raw: 8).tone, .danger)
         XCTAssertEqual(CarPlayGauge.make(.battery, raw: 12.0).tone, .warning)
         XCTAssertEqual(CarPlayGauge.make(.battery, raw: 11.5).tone, .danger)
-        XCTAssertEqual(CarPlayGauge.make(.battery, raw: 15.5).title, "Battery · high")
+        XCTAssertEqual(CarPlayGauge.make(.battery, raw: 15.5).title, "Battery · High")
         XCTAssertEqual(CarPlayGauge.make(.battery, raw: 12.6).tone, .good)
     }
 

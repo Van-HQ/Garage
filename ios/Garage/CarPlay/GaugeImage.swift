@@ -38,7 +38,7 @@ enum GaugeImage {
                 (string as NSString).draw(at: CGPoint(x: center.x - measured.width / 2, y: middle - measured.height / 2),
                                           withAttributes: attributes)
             }
-            text(gauge.value, size: side * (gauge.value.count > 3 ? 0.25 : 0.30), weight: .bold,
+            text(gauge.value, size: side * (gauge.value.count > 3 ? 0.22 : 0.26), weight: .bold,
                  color: UIColor.label, middle: side * 0.49)
             text(gauge.unit, size: side * 0.14, weight: .semibold, color: UIColor.secondaryLabel, middle: side * 0.86)
         }

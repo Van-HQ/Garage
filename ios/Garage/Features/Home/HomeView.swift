@@ -29,7 +29,7 @@ struct HomeView: View {
                 .padding(.bottom, 32)
             }
             .background(Theme.background)
-            .navigationTitle("My Garage")
+            .navigationTitle("Garage")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {

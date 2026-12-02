@@ -19,15 +19,15 @@ struct SettingsView: View {
                         .buttonStyle(.plain)
 
                     group("Garage") {
-                        SettingsLink(title: "Vehicles and maintenance", symbol: "car") { GarageSettingsView() }
+                        SettingsLink(title: "Vehicles and Maintenance", symbol: "car") { GarageSettingsView() }
                     }
                     group("Drive") {
-                        SettingsLink(title: "Drive data", symbol: "gauge.with.dots.needle.67percent") { DriveDataSettingsView() }
+                        SettingsLink(title: "Drive Data", symbol: "gauge.with.dots.needle.67percent") { DriveDataSettingsView() }
                     }
                     group("Look") {
                         SettingsLink(title: "Appearance", symbol: "circle.lefthalf.filled") { AppearanceSettingsView() }
                         Divider().overlay(Theme.hairline).padding(.leading, 56)
-                        SettingsLink(title: "Accent color", symbol: "paintpalette") { AccentColorSettingsView() }
+                        SettingsLink(title: "Accent Color", symbol: "paintpalette") { AccentColorSettingsView() }
                     }
 
                     Button { confirmingSignOut = true } label: {
@@ -166,14 +166,14 @@ private struct GarageSettingsView: View {
             }
             Section {
                 NavigationLink { MaintenanceTypesView() } label: {
-                    LabeledContent("Maintenance types", value: "\(store.snapshot.types.count)")
+                    LabeledContent("Maintenance Types", value: "\(store.snapshot.types.count)")
                 }
                 NavigationLink { MileageReadingsView() } label: {
-                    LabeledContent("Mileage readings", value: "\(store.snapshot.mileageLogs.count)")
+                    LabeledContent("Mileage Readings", value: "\(store.snapshot.mileageLogs.count)")
                 }
             }
         }
-        .navigationTitle("Vehicles and maintenance")
+        .navigationTitle("Vehicles and Maintenance")
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -191,7 +191,7 @@ private struct DriveDataSettingsView: View {
             }
             Section {
                 NavigationLink { ConnectionLogView() } label: {
-                    Label("Connection log", systemImage: "list.bullet.rectangle")
+                    Label("CarPlay Log", systemImage: "list.bullet.rectangle")
                 }
             } footer: {
                 Text("Notes when the truck stops answering, when the app is paused, and when trips close. Send it if CarPlay freezes.")
@@ -200,7 +200,7 @@ private struct DriveDataSettingsView: View {
         .onChange(of: useSimulator) { _, simulated in
             obd.use(AppServices.makeSource(simulated: simulated))
         }
-        .navigationTitle("Drive data")
+        .navigationTitle("Drive Data")
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -255,7 +255,7 @@ private struct AccentColorSettingsView: View {
                     .disabled(appearance.accentHex == nil)
             }
         }
-        .navigationTitle("Accent color")
+        .navigationTitle("Accent Color")
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -281,7 +281,7 @@ private struct ConnectionLogView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding()
         }
-        .navigationTitle("Connection log")
+        .navigationTitle("CarPlay Log")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {

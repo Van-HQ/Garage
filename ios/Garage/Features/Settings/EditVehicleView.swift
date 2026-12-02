@@ -78,7 +78,7 @@ struct EditVehicleView: View {
             Text("Its service history, photos, mileage readings, trips and manual are deleted too. This can't be undone.")
         }
         .scrollDismissesKeyboard(.interactively)
-        .navigationTitle(vehicle == nil ? "New vehicle" : "Edit vehicle")
+        .navigationTitle(vehicle == nil ? "New Vehicle" : "Edit Vehicle")
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden()
         .toolbar {

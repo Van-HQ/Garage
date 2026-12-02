@@ -40,7 +40,7 @@ struct MaintenanceTypesView: View {
         .overlay {
             if store.snapshot.types.isEmpty { ContentUnavailableView("No maintenance items", systemImage: "wrench") }
         }
-        .navigationTitle("Maintenance types")
+        .navigationTitle("Maintenance Types")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -142,7 +142,7 @@ private struct TypeFormView: View {
                 Section { AppliesToPicker(vehicleID: $vehicleID) }
             }
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle(type == nil ? "New item" : "Edit item")
+            .navigationTitle(type == nil ? "New Item" : "Edit Item")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(isSaving) }

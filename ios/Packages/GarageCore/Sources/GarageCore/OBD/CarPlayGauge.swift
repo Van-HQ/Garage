@@ -69,6 +69,15 @@ public struct CarPlayGauge: Equatable, Sendable {
     public let fraction: Double
     public let tone: Tone
 
+    /// Longest first: CarPlay shows the longest label that fits under the dial.
+    public var titleVariants: [String] {
+        switch title {
+        case "Engine Temp": ["Engine Temperature", title]
+        case "Oil Temp": ["Oil Temperature", title]
+        default: [title]
+        }
+    }
+
     /// Coolant below this (°C, about 160 °F) is still warming up.
     public static let coolantWarmCelsius = 71.0
 
@@ -78,22 +87,22 @@ public struct CarPlayGauge: Equatable, Sendable {
         let name: String
         let unit: String
         switch kind {
-        case .coolant: (name, unit) = ("Engine temp", "°F")
-        case .oil: (name, unit) = ("Oil temp", "°F")
+        case .coolant: (name, unit) = ("Engine Temp", "°F")
+        case .oil: (name, unit) = ("Oil Temp", "°F")
         case .boost: (name, unit) = ("Boost", "psi")
         case .manifold: (name, unit) = ("Manifold", "psi")
         case .barometric: (name, unit) = ("Barometric", "psi")
-        case .airflow: (name, unit) = ("Air flow", "g/s")
-        case .fuelRate: (name, unit) = ("Fuel rate", "gal/h")
+        case .airflow: (name, unit) = ("Air Flow", "g/s")
+        case .fuelRate: (name, unit) = ("Fuel Rate", "gal/h")
         case .battery: (name, unit) = ("Battery", "volts")
         case .throttle: (name, unit) = ("Throttle", "open")
-        case .load: (name, unit) = ("Engine load", "load")
-        case .intake: (name, unit) = ("Intake air", "°F")
+        case .load: (name, unit) = ("Engine Load", "load")
+        case .intake: (name, unit) = ("Intake Air", "°F")
         case .fuel: (name, unit) = ("Fuel", "tank")
-        case .shortTrim: (name, unit) = ("Short trim", "fuel")
-        case .longTrim: (name, unit) = ("Long trim", "fuel")
+        case .shortTrim: (name, unit) = ("Short Trim", "fuel")
+        case .longTrim: (name, unit) = ("Long Trim", "fuel")
         case .tripMiles: (name, unit) = ("Trip", "mi")
-        case .tripTime: (name, unit) = ("Trip time", (raw ?? 0) >= 3600 ? "h:mm" : "min")
+        case .tripTime: (name, unit) = ("Trip Time", (raw ?? 0) >= 3600 ? "h:mm" : "min")
         }
         guard let raw, raw.isFinite else {
             return CarPlayGauge(kind: kind, title: name, value: "–", unit: unit, fraction: 0, tone: .idle)
@@ -112,7 +121,7 @@ public struct CarPlayGauge: Equatable, Sendable {
             if coolantHot || raw >= DriveAlerts.coolantHotCelsius {
                 (title, tone) = ("Engine · HOT", .danger)
             } else if raw < coolantWarmCelsius {
-                (title, tone) = ("Engine · warming", .cold)
+                (title, tone) = ("Engine · Warming", .cold)
             } else {
                 tone = .good
             }
@@ -120,9 +129,9 @@ public struct CarPlayGauge: Equatable, Sendable {
             text = whole(raw) + "%"
             fraction = raw / 100
             if raw <= 8 {
-                (title, tone) = ("Fuel · very low", .danger)
+                (title, tone) = ("Fuel · Very Low", .danger)
             } else if raw <= 15 {
-                (title, tone) = ("Fuel · low", .warning)
+                (title, tone) = ("Fuel · Low", .warning)
             } else {
                 tone = .good
             }
@@ -130,11 +139,11 @@ public struct CarPlayGauge: Equatable, Sendable {
             text = String(format: "%.1f", raw)
             fraction = (raw - 10) / 6
             if raw < 11.8 {
-                (title, tone) = ("Battery · very low", .danger)
+                (title, tone) = ("Battery · Very Low", .danger)
             } else if raw < 12.2 {
-                (title, tone) = ("Battery · low", .warning)
+                (title, tone) = ("Battery · Low", .warning)
             } else if raw > 15.2 {
-                (title, tone) = ("Battery · high", .warning)
+                (title, tone) = ("Battery · High", .warning)
             } else {
                 tone = .good
             }
