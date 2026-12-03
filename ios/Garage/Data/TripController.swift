@@ -148,8 +148,8 @@ final class TripController {
             settle(nil, previousTripID: tripID)
             return
         }
-        if case .connected = obd.state, let off = recorder?.engineOff(now: now, carSilentFor: obd.dataAge) {
-            DiagnosticsLog.shared.note("closing trip: engine off (\(off == .rpmZero ? "RPM 0" : "car stopped answering"))")
+        if case .connected = obd.state, recorder?.engineOff(now: now) == true {
+            DiagnosticsLog.shared.note("closing trip: engine off")
             settle(recorder?.finish(), previousTripID: tripID)
             return
         }

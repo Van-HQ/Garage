@@ -16,6 +16,19 @@ final class TripSummaryTests: XCTestCase {
         XCTAssertEqual(summary.message, "Buddy: 12.4 mi in 28 min. Avg 27 mph, max 61 mph, 6% fuel")
     }
 
+    func testCardLinesForOptionC() {
+        let end = Date(timeIntervalSince1970: 1_796_300_100) // 06:15 UTC
+        let t = RecordedTrip(
+            id: UUID(), vehicleID: UUID(), startedAt: end.addingTimeInterval(-28 * 60), endedAt: end,
+            distanceMiles: 11.9, avgSpeedMph: 25.2, maxSpeedMph: 58, maxRPM: nil, maxCoolantC: nil,
+            fuelUsedPercent: nil, fuelUsedGallons: 0.5, samples: [])
+        let summary = TripSummary(trip: t, vehicleName: "Isla")
+        let utc = TimeZone(identifier: "UTC")!
+        XCTAssertEqual(summary.cardTitle, "11.9 mi · 28 min")
+        XCTAssertEqual(summary.cardDetail(timeZone: utc), "Isla · Avg 25 mph · 24 mpg · Ended \(TripSummary.time(end, timeZone: utc))")
+        XCTAssertEqual(summary.details(timeZone: utc).map(\.label), ["Distance", "Time", "Average", "Top Speed", "Fuel Economy", "Ended"])
+    }
+
     func testLongTripShowsHours() {
         let summary = TripSummary(trip: trip(endedAt: Date(), minutes: 95), vehicleName: "Buddy")
         XCTAssertTrue(summary.headline.hasSuffix("1 h 35 min"))

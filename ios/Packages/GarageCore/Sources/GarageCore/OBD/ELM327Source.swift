@@ -139,6 +139,9 @@ public final class ELM327Source: OBDDataSource, @unchecked Sendable {
                     // "NO DATA" or an unsupported PID parses to nil; skip it, it isn't a failure.
                     if let value = ELM327.parseLiveData(reply, for: pid) {
                         readings.append(OBDReading(pid: pid, value: value, timestamp: Date()))
+                    } else if pid == .rpm, reply.uppercased().contains("NO DATA") {
+                        // The adapter is fine but the engine computer is asleep (accessory mode): engine off.
+                        readings.append(OBDReading(pid: .rpm, value: 0, timestamp: Date()))
                     }
                 } catch OBDLinkError.timeout {
                     failures += 1

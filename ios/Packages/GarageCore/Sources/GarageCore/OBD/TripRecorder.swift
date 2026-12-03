@@ -26,21 +26,29 @@ public struct RecordedTrip: Codable, Hashable, Sendable, Identifiable {
     public let maxCoolantC: Double?
     /// How far the fuel gauge dropped, in points of a full tank. Nil if unknown or the tank was filled mid-trip.
     public let fuelUsedPercent: Double?
+    /// Fuel burned, worked out from the car's fuel rate (or air flow). Nil if the car reports neither.
+    public let fuelUsedGallons: Double?
     public let distanceSource: String
     public let samples: [TripSample]
 
     public init(
         id: UUID, vehicleID: UUID, startedAt: Date, endedAt: Date, distanceMiles: Double,
         avgSpeedMph: Double?, maxSpeedMph: Double?, maxRPM: Double?, maxCoolantC: Double?,
-        fuelUsedPercent: Double?, distanceSource: String = "obd", samples: [TripSample]
+        fuelUsedPercent: Double?, fuelUsedGallons: Double? = nil, distanceSource: String = "obd", samples: [TripSample]
     ) {
         self.id = id; self.vehicleID = vehicleID; self.startedAt = startedAt; self.endedAt = endedAt
         self.distanceMiles = distanceMiles; self.avgSpeedMph = avgSpeedMph; self.maxSpeedMph = maxSpeedMph
         self.maxRPM = maxRPM; self.maxCoolantC = maxCoolantC; self.fuelUsedPercent = fuelUsedPercent
-        self.distanceSource = distanceSource; self.samples = samples
+        self.fuelUsedGallons = fuelUsedGallons; self.distanceSource = distanceSource; self.samples = samples
     }
 
     public var duration: TimeInterval { endedAt.timeIntervalSince(startedAt) }
+
+    /// Miles per gallon over the trip. Nil without fuel data or for a trip too short to say.
+    public var mpg: Double? {
+        guard let gallons = fuelUsedGallons, gallons >= 0.01, distanceMiles >= 0.5 else { return nil }
+        return distanceMiles / gallons
+    }
 }
 
 public let kilometersPerMile = 1.609344
@@ -62,10 +70,8 @@ public struct TripRecorder: Sendable {
         /// A stop this long ends the trip.
         public var endAfterStopped: TimeInterval = 180
         /// Stopped with the engine reading 0 RPM this long ends the trip.
-        public var engineOffAfter: TimeInterval = 5
-        /// Stopped with a connected car answering nothing this long ends the trip. With the engine off
-        /// in accessory mode the truck answers nothing (2026-12-03 log).
-        public var carSilentAfter: TimeInterval = 12
+        /// (An RPM request the car answers with "NO DATA", as in accessory mode, counts as 0 RPM.)
+        public var engineOffAfter: TimeInterval = 3
         /// One saved sample of each value per this many seconds.
         public var sampleInterval: TimeInterval = 15
         /// Gaps in the speed data longer than this aren't counted as driving.
@@ -90,6 +96,11 @@ public struct TripRecorder: Sendable {
         var at: Date
     }
 
+    fileprivate struct RatePoint: Codable, Sendable {
+        var litersPerHour: Double
+        var at: Date
+    }
+
     fileprivate struct Active: Codable, Sendable {
         /// Set when the trip starts, so finishing a restored copy twice can't make two trips.
         var id = UUID()
@@ -108,6 +119,11 @@ public struct TripRecorder: Sendable {
         var maxCoolant: Double?
         var firstFuel: Double?
         var lastFuel: Double?
+        /// Fuel burned, in litres, from the car's fuel rate and, as a fallback, from air flow.
+        var fuelRateLiters: Double?
+        var lastFuelRate: RatePoint?
+        var airFlowLiters: Double?
+        var lastAirFlowRate: RatePoint?
         var lastSampleAt: [OBDPID: Date] = [:]
         var samples: [TripSample] = []
         var lastUpdate: Date
@@ -173,18 +189,12 @@ public struct TripRecorder: Sendable {
         return finish()
     }
 
-    public enum EngineOff: Equatable, Sendable {
-        case rpmZero, carSilent
-    }
-
-    /// Whether the engine has been switched off, which ends a trip sooner than the three-minute
-    /// rule. Only ever true while stopped. Ask only while the adapter is connected;
-    /// `carSilentFor` is how long since the car answered with anything.
-    public func engineOff(now: Date, carSilentFor: TimeInterval?) -> EngineOff? {
-        guard let current = active, let speed = current.lastSpeed, speed.kmh < settings.movingKmh else { return nil }
-        if let since = current.rpmZeroSince, now.timeIntervalSince(since) >= settings.engineOffAfter { return .rpmZero }
-        if let silent = carSilentFor, silent >= settings.carSilentAfter { return .carSilent }
-        return nil
+    /// Whether the engine has been switched off (0 RPM for `engineOffAfter`), which ends a trip
+    /// sooner than the three-minute rule. Only ever true while stopped. Ask only while connected.
+    public func engineOff(now: Date) -> Bool {
+        guard let current = active, let speed = current.lastSpeed, speed.kmh < settings.movingKmh,
+              let since = current.rpmZeroSince else { return false }
+        return now.timeIntervalSince(since) >= settings.engineOffAfter
     }
 
     private mutating func ingest(_ reading: OBDReading, fromGPS: Bool) -> RecordedTrip? {
@@ -265,6 +275,11 @@ public struct TripRecorder: Sendable {
         case .fuelLevel:
             if trip.firstFuel == nil { trip.firstFuel = reading.value }
             trip.lastFuel = reading.value
+        case .fuelRate:
+            Self.integrate(reading.value, at: reading.timestamp, total: &trip.fuelRateLiters, last: &trip.lastFuelRate)
+        case .massAirFlow:
+            // Petrol burns at about 14.7 g of air per g of fuel, and a litre weighs about 745 g.
+            Self.integrate(reading.value * 3600 / 14.7 / 745, at: reading.timestamp, total: &trip.airFlowLiters, last: &trip.lastAirFlowRate)
         default: break
         }
 
@@ -273,6 +288,15 @@ public struct TripRecorder: Sendable {
             trip.lastSampleAt[reading.pid] = reading.timestamp
             trip.samples.append(TripSample(pid: Int(reading.pid.rawValue), value: reading.value, recordedAt: reading.timestamp))
         }
+    }
+
+    /// Adds litres burned between two rate readings (trapezoid rule). Gaps over 15 s aren't counted.
+    private static func integrate(_ litersPerHour: Double, at time: Date, total: inout Double?, last: inout RatePoint?) {
+        if let previous = last {
+            let dt = time.timeIntervalSince(previous.at)
+            if dt > 0, dt <= 15 { total = (total ?? 0) + (previous.litersPerHour + litersPerHour) / 2 * dt / 3600 }
+        }
+        last = RatePoint(litersPerHour: litersPerHour, at: time)
     }
 
     /// "obd" when the car supplied all the distance, "gps" when GPS did, "mixed" for both.
@@ -290,11 +314,13 @@ public struct TripRecorder: Sendable {
         if let first = trip.firstFuel, let last = trip.lastFuel, last <= first {
             fuelUsed = first - last
         }
+        let liters = trip.fuelRateLiters ?? trip.airFlowLiters
+        let gallons = liters.flatMap { $0 > 0 ? $0 * 0.264172 : nil }
         return RecordedTrip(
             id: trip.id, vehicleID: vehicleID, startedAt: trip.startedAt, endedAt: max(endedAt, trip.startedAt),
             distanceMiles: miles, avgSpeedMph: avgSpeed, maxSpeedMph: trip.maxSpeedKmh / kilometersPerMile,
             maxRPM: trip.maxRPM, maxCoolantC: trip.maxCoolant, fuelUsedPercent: fuelUsed,
-            distanceSource: Self.source(gpsKm: trip.gpsKm, totalKm: trip.distanceKm),
+            fuelUsedGallons: gallons, distanceSource: Self.source(gpsKm: trip.gpsKm, totalKm: trip.distanceKm),
             samples: trip.samples
         )
     }

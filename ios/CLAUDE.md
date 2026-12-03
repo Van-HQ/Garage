@@ -52,7 +52,8 @@ Native SwiftUI port of the Garage web app (Next.js in the repo root). Personal u
 
 ## Ending and saving trips
 
-- A trip ends by itself after 3 minutes stopped or with no speed data, or sooner when the engine is off while stopped: 0 RPM for 5 s, or a connected car answering nothing for 12 s (in accessory mode the truck answers nothing) (`TripRecorder.engineOff`). Stop / End trip ends it at once. A dropped adapter does not: the trip is held, reconnect is retried every 15 s, and only GPS speed of 15 km/h or more counts meanwhile. `TripController.closeIdleTrip` runs every 5 s, on app open, and from CarPlay. (The 2024 Tacoma TRD Sport is assumed to have no engine auto stop-start; owner reports only.)
+- A trip ends by itself after 3 minutes stopped or with no speed data, or sooner when the engine is off while stopped: 0 RPM for 3 s. In accessory mode the truck answers the RPM request with "NO DATA", which `ELM327Source` turns into 0 RPM; there is no separate "car silent" rule (owner has no auto stop-start, confirmed 2026-12-03) (`TripRecorder.engineOff`). Stop / End trip ends it at once. A dropped adapter does not: the trip is held, reconnect is retried every 15 s, and only GPS speed of 15 km/h or more counts meanwhile. `TripController.closeIdleTrip` runs every 5 s, on app open, and from CarPlay. 
+- Trip fuel economy: fuel burned is integrated from fuel rate (PID 5E), or air flow if missing (`RecordedTrip.fuelUsedGallons`, `mpg`). The fuel-level gauge shows a 2-minute average (`FuelLevelSmoother`) because the raw level jumps with slosh.
 - The trip in progress is written to `active-trip.json` (`ActiveTripFile`) so closing the app doesn't lose it.
 
 ## Connecting and settings
@@ -63,6 +64,7 @@ Native SwiftUI port of the Garage web app (Next.js in the repo root). Personal u
 ## CarPlay pop-ups
 
 - Tabs: Care (open check-engine codes first), Engine, Drive, Codes. Everything that wants a full-screen pop-up goes through one queue in `CarPlaySceneDelegate` (drive alerts, last trip summary, newly overdue maintenance), so they never collide.
+- The trip summary is design option C (Garage Design): an alert with "11.9 mi · 28 min", then vehicle, average, mpg and end time; Trip Log pushes a two-column info screen with every number.
 - The trip summary is saved when a trip ends (`CarPlayMemory`) and shown once, however old; it counts as shown only after CarPlay presents it. A drive normally ends after CarPlay disconnects, so it usually appears on the next connection.
 - Maintenance pop-ups fire on the change to overdue, not on every connect. The first run only records a baseline.
 - Open codes: every code read is reconciled into `dtc_events` (new codes added, codes the car no longer reports cleared), so Care and CarPlay show them without the adapter.

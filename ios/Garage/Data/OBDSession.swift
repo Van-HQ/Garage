@@ -9,6 +9,8 @@ import Observation
 final class OBDSession {
     private(set) var state: OBDConnectionState = .disconnected
     private(set) var latest: [OBDPID: OBDReading] = [:]
+    /// Averages the sloshing fuel level over the last two minutes.
+    private var fuelSmoother = FuelLevelSmoother()
 
     let source: OBDDataSource
     private var task: Task<Void, Never>?
@@ -93,8 +95,13 @@ final class OBDSession {
                         if self.hasConnected { self.onDisconnect?(false) }
                     default: break
                     }
-                case .readings(let readings):
+                case .readings(let raw):
                     DiagnosticsLog.shared.readingArrived()
+                    let readings = raw.map { reading in
+                        guard reading.pid == .fuelLevel else { return reading }
+                        let level = self.fuelSmoother.add(reading.value, at: reading.timestamp)
+                        return OBDReading(pid: .fuelLevel, value: level, timestamp: reading.timestamp)
+                    }
                     for reading in readings { self.latest[reading.pid] = reading }
                     self.checkCoolant(in: readings)
                     self.onReadings?(readings)

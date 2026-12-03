@@ -127,6 +127,13 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         interfaceController?.setRootTemplate(root, animated: false, completion: nil)
     }
 
+    /// Every number from one trip, opened from the trip summary's Trip Log button.
+    private func tripLogTemplate(_ summary: TripSummary) -> CPInformationTemplate {
+        CPInformationTemplate(title: "\(summary.vehicleName) · Trip Complete", layout: .twoColumn,
+                              items: summary.details().map { CPInformationItem(title: $0.label, detail: $0.value) },
+                              actions: [])
+    }
+
     private func messageTemplate(_ text: String) -> CPInformationTemplate {
         CPInformationTemplate(title: "Garage", layout: .leading, items: [CPInformationItem(title: nil, detail: text)], actions: [])
     }
@@ -337,8 +344,25 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
                 }
             }
         }
-        // CPAlertTemplate has no separate body text, so the message rides in the title variants (longest first).
-        let alert = CPAlertTemplate(titleVariants: ["\(next.title). \(next.message)", next.title], actions: [ok])
+        let alert: CPAlertTemplate
+        if let summary = next.summary {
+            // Option C (Garage Design): the numbers as the headline, then Trip Log or Done.
+            let log = CPAlertAction(title: "Trip Log", style: .default) { [weak self] _ in
+                self?.interfaceController?.dismissTemplate(animated: true) { _, _ in
+                    Task { @MainActor in
+                        guard let self else { return }
+                        self.interfaceController?.pushTemplate(self.tripLogTemplate(summary), animated: true, completion: nil)
+                        self.isShowingModal = false
+                    }
+                }
+            }
+            let done = CPAlertAction(title: "Done", style: .cancel, handler: ok.handler)
+            alert = CPAlertTemplate(titleVariants: ["\(summary.cardTitle)\n\(summary.cardDetail())", summary.cardTitle],
+                                    actions: [log, done])
+        } else {
+            // CPAlertTemplate has no separate body text, so the message rides in the title variants (longest first).
+            alert = CPAlertTemplate(titleVariants: ["\(next.title). \(next.message)", next.title], actions: [ok])
+        }
         controller.presentTemplate(alert, animated: true) { [weak self] success, _ in
             Task { @MainActor in
                 if success {

@@ -199,22 +199,27 @@ final class TripRecorderTests: XCTestCase {
         var recorder = TripRecorder(vehicleID: vehicle)
         _ = recorder.ingest(steady(60, from: 0, to: 300) + [reading(.rpm, 2000, at: 300)])
         _ = recorder.ingest([reading(.speed, 0, at: 301), reading(.rpm, 0, at: 301)])
-        XCTAssertNil(recorder.engineOff(now: t0.addingTimeInterval(304), carSilentFor: 1))
-        XCTAssertEqual(recorder.engineOff(now: t0.addingTimeInterval(306), carSilentFor: 1), .rpmZero)
+        XCTAssertFalse(recorder.engineOff(now: t0.addingTimeInterval(303)))
+        XCTAssertTrue(recorder.engineOff(now: t0.addingTimeInterval(304)))
         // The engine starting again clears it.
-        _ = recorder.ingest([reading(.rpm, 700, at: 312)])
-        XCTAssertNil(recorder.engineOff(now: t0.addingTimeInterval(330), carSilentFor: 1))
+        _ = recorder.ingest([reading(.rpm, 700, at: 305)])
+        XCTAssertFalse(recorder.engineOff(now: t0.addingTimeInterval(330)))
     }
 
-    func testASilentCarMeansEngineOffOnlyWhenStopped() {
-        var moving = TripRecorder(vehicleID: vehicle)
-        _ = moving.ingest(steady(60, from: 0, to: 300))
-        XCTAssertNil(moving.engineOff(now: t0.addingTimeInterval(400), carSilentFor: 100))
+    func testZeroRPMWhileMovingIsNotEngineOff() {
+        var recorder = TripRecorder(vehicleID: vehicle)
+        _ = recorder.ingest(steady(60, from: 0, to: 300) + [reading(.rpm, 0, at: 300)])
+        XCTAssertFalse(recorder.engineOff(now: t0.addingTimeInterval(310)))
+    }
 
-        var stopped = TripRecorder(vehicleID: vehicle)
-        _ = stopped.ingest(steady(60, from: 0, to: 300) + [reading(.speed, 0, at: 301)])
-        XCTAssertNil(stopped.engineOff(now: t0.addingTimeInterval(310), carSilentFor: 9))
-        XCTAssertEqual(stopped.engineOff(now: t0.addingTimeInterval(314), carSilentFor: 13), .carSilent)
+    func testFuelBurnedGivesMPG() {
+        var recorder = TripRecorder(vehicleID: vehicle)
+        // 60 km/h for 30 min = about 18.6 mi; 6 L/h for 30 min = 3 L = 0.79 gal, so about 23.5 mpg.
+        let rates = stride(from: 0.0, through: 1800, by: 5).map { reading(.fuelRate, 6, at: $0) }
+        _ = recorder.ingest((steady(60, from: 0, to: 1800) + rates).sorted { $0.timestamp < $1.timestamp })
+        let trip = recorder.finish()
+        XCTAssertEqual(trip?.fuelUsedGallons ?? 0, 0.7925, accuracy: 0.01)
+        XCTAssertEqual(trip?.mpg ?? 0, 23.5, accuracy: 0.3)
     }
 
     func testBackToBackTripsAreSeparate() {
