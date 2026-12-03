@@ -1,4 +1,4 @@
-**Last Updated**: 2026-12-02 · **Tokens Used**: 128.1M · **Check**: [Garage Design](https://claude.ai/artifact/3ZJBxuALy947Q1bvTKBu7W)
+**Last Updated**: 2026-12-03 · **Tokens Used**: 129.3M · **Check**: [Garage Design](https://claude.ai/artifact/3ZJBxuALy947Q1bvTKBu7W)
 
 # Garage Tweaks
 
@@ -16,9 +16,15 @@ I noticed when i navigated away from the app on carplay, it ended my trip when i
 
 Yes, also allow it to be in other apps and still hold the trip. Anyway for the adaptor to see if the car engine is turned off? I’ll usually turn off the car and sit in it for a moment with accessory mode activated. Maybe then is when the trip summary can trigger if the device see the state of the engine.
 
-> **Pending Test & Approval.** Built (1dc596f, 7ddb353). A dropped adapter no longer ends the trip: GPS keeps running, Garage retries every 15 s, and the trip ends only if driving doesn't resume within 3 minutes. Garage can now use Bluetooth while you're in other apps. Engine off ends the trip while stopped: after about 10 s of 0 RPM, or about 30 s of the truck answering nothing. The "Trip complete" pop-up then shows on CarPlay if it's still up (such as in accessory mode), otherwise next time it connects. Stop / End trip still ends it at once. 107 tests and the iPhone build passed; not tried in the truck. I'm assuming your truck has no engine auto stop-start at lights; if it does, tell me. Test: (1) switch to other CarPlay apps mid-drive and check you get one trip; (2) at the end, turn the engine off, sit in accessory mode for a minute and watch for the pop-up; then send the CarPlay Log.
+The recent fix worked! It doesn’t end the trip when i toggle away in carplay, although could we reduce the accessory mode timer? a minute is long and any garage designs for the trip summary? right now it’s bland.
 
-[ ] CarPlay manifold pressure and boost show a dash
+> **Pending Test & Approval.** Updated (37c9075). Engine off now ends the trip after about 12 s of the truck answering nothing (was 30 s), or 5 s at 0 RPM, so the summary should come up sooner. Today's log: one trip through three switches to other CarPlay apps (one for 8 minutes), and it closed 31 s after the truck went quiet (11.9 mi). Earlier work: 1dc596f, 7ddb353. Not yet tried in the truck. If the adapter ever stalls 12 s while you're stopped, a drive could split in two; tell me if you see that. Trip summary designs are the next item.
+
+[?] CarPlay trip summary: Garage designs, right now it's bland
+
+> Three options on Garage Design, under "CarPlay trip summary · options". A: an info card with distance, time, average, top speed, fuel used and end time, with Trip Log and Done buttons. B: three big dials in the gauge style (distance, time, average). C: today's pop-up made sharper, with "11.9 mi · 28 min" as the headline and Trip Log and Done buttons. A and B open as a screen you close with Back; C stays a pop-up. The numbers are from today's drive; top speed and fuel are placeholders. Which one?
+
+[~] CarPlay manifold pressure and boost show a dash
 
 > The truck is not returning manifold pressure, and boost is calculated from it. Not a CarPlay display bug. Check after the freezing is fixed.
 
@@ -26,11 +32,221 @@ Still not displaying, does the adaptor/truck not provide this data?
 
 > Likely the truck: barometric pressure reads fine the same way, but nothing comes back for manifold pressure. Not proven yet, and it could offer it under another code. Added (4bdf95e): on connect, the CarPlay Log now lists every reading the truck says it supports ("truck supports PIDs: …"). Send me the log after your next drive and I'll check.
 
-Will check this tomorrow (12/3).
+Here is the log for today’s drive:
 
-[~] CarPlay gauges: make the number inside each dial slightly smaller and make the text first letter capital (Engine Temperature, etc)
+Dec 3 06:34:29  Phone screen active
 
-> **Pending Test & Approval.** Built (4158808). Numbers are about 13% smaller. Labels capitalise each word (Engine Temperature, Oil Temperature, Air Flow…); if a long one doesn't fit, CarPlay shows Engine Temp or Oil Temp. Units such as psi and mi stay lowercase. Not yet seen on a car screen.
+Dec 3 06:34:29  Phone screen coming to the foreground
+
+Dec 3 06:18:11  adapter lost the connection
+
+Dec 3 06:17:35  CarPlay screen disconnected
+
+Dec 3 06:17:35  CarPlay screen in the background
+
+Dec 3 06:17:35  CarPlay screen inactive
+
+Dec 3 06:17:27  CarPlay refresh: 12 updates (12 dials) in 30 s, truck data 145.2 s old
+
+Dec 3 06:16:57  CarPlay refresh: 12 updates (12 dials) in 29 s, truck data 115.2 s old
+
+Dec 3 06:16:27  CarPlay refresh: 12 updates (12 dials) in 29 s, truck data 85.2 s old
+
+Dec 3 06:15:57  CarPlay refresh: 20 updates (63 dials) in 30 s, truck data 55.2 s old
+
+Dec 3 06:15:33  trip saved: 11.9 mi, last moving 06:14:35
+
+Dec 3 06:15:33  closing trip: engine off (car stopped answering)
+
+Dec 3 06:15:32  CarPlay tab: Drive
+
+Dec 3 06:15:32  CarPlay tab: Engine
+
+Dec 3 06:15:31  CarPlay tab: Care
+
+Dec 3 06:15:27  CarPlay refresh: 11 updates (11 dials) in 30 s, truck data 25.2 s old
+
+Dec 3 06:15:14  no truck data for 10 s while the app was running
+
+Dec 3 06:14:57  CarPlay refresh: 25 updates (47 dials) in 29 s, truck data 1.4 s old
+
+Dec 3 06:14:27  CarPlay refresh: 42 updates (79 dials) in 29 s, truck data 0.8 s old
+
+Dec 3 06:13:57  CarPlay refresh: 40 updates (79 dials) in 29 s, truck data 1.6 s old
+
+Dec 3 06:13:27  CarPlay refresh: 44 updates (84 dials) in 29 s, truck data 0.4 s old
+
+Dec 3 06:12:57  CarPlay refresh: 42 updates (81 dials) in 30 s, truck data 0.2 s old
+
+Dec 3 06:12:27  CarPlay refresh: 40 updates (87 dials) in 29 s, truck data 1.1 s old
+
+Dec 3 06:12:20  CarPlay tab: Engine
+
+Dec 3 06:12:17  CarPlay screen active
+
+Dec 3 06:12:17  CarPlay screen coming to the foreground
+
+Dec 3 06:12:00  CarPlay screen in the background
+
+Dec 3 06:12:00  CarPlay screen inactive
+
+Dec 3 06:11:57  CarPlay refresh: 40 updates (74 dials) in 29 s, truck data 0.9 s old
+
+Dec 3 06:11:27  CarPlay refresh: 41 updates (78 dials) in 29 s, truck data 0.6 s old
+
+Dec 3 06:10:57  CarPlay refresh: 42 updates (91 dials) in 30 s, truck data 0.5 s old
+
+Dec 3 06:10:27  CarPlay refresh: 43 updates (81 dials) in 29 s, truck data 1.3 s old
+
+Dec 3 06:09:57  CarPlay refresh: 43 updates (90 dials) in 29 s, truck data 1.0 s old
+
+Dec 3 06:09:27  CarPlay refresh: 41 updates (80 dials) in 29 s, truck data 2.0 s old
+
+Dec 3 06:08:57  CarPlay refresh: 42 updates (78 dials) in 29 s, truck data 0.6 s old
+
+Dec 3 06:08:27  CarPlay refresh: 38 updates (80 dials) in 29 s, truck data 0.5 s old
+
+Dec 3 06:07:57  CarPlay refresh: 40 updates (74 dials) in 30 s, truck data 0.2 s old
+
+Dec 3 06:07:27  CarPlay refresh: 40 updates (86 dials) in 29 s, truck data 1.0 s old
+
+Dec 3 06:06:57  CarPlay refresh: 43 updates (97 dials) in 29 s, truck data 0.7 s old
+
+Dec 3 06:06:27  CarPlay refresh: 41 updates (80 dials) in 30 s, truck data 0.5 s old
+
+Dec 3 06:05:57  CarPlay refresh: 40 updates (77 dials) in 29 s, truck data 1.3 s old
+
+Dec 3 06:05:27  CarPlay refresh: 42 updates (88 dials) in 29 s, truck data 1.0 s old
+
+Dec 3 06:04:57  CarPlay refresh: 41 updates (87 dials) in 29 s, truck data 1.9 s old
+
+Dec 3 06:04:28  CarPlay screen active
+
+Dec 3 06:04:28  CarPlay screen coming to the foreground
+
+Dec 3 06:04:27  CarPlay refresh: 40 updates (76 dials) in 29 s, truck data 0.6 s old
+
+Dec 3 06:03:57  CarPlay refresh: 40 updates (93 dials) in 30 s, truck data 0.5 s old
+
+Dec 3 06:03:27  CarPlay refresh: 35 updates (69 dials) in 30 s, truck data 0.2 s old
+
+Dec 3 06:02:57  CarPlay refresh: 31 updates (55 dials) in 29 s, truck data 0.1 s old
+
+Dec 3 06:02:27  CarPlay refresh: 41 updates (78 dials) in 29 s, truck data 0.9 s old
+
+Dec 3 06:01:57  CarPlay refresh: 42 updates (84 dials) in 29 s, truck data 0.7 s old
+
+Dec 3 06:01:27  CarPlay refresh: 40 updates (79 dials) in 29 s, truck data 1.6 s old
+
+Dec 3 06:00:57  CarPlay refresh: 43 updates (88 dials) in 29 s, truck data 0.8 s old
+
+Dec 3 06:00:27  CarPlay refresh: 26 updates (48 dials) in 29 s, truck data 0.6 s old
+
+Dec 3 05:59:57  CarPlay refresh: 43 updates (77 dials) in 29 s, truck data 0.6 s old
+
+Dec 3 05:59:27  CarPlay refresh: 41 updates (78 dials) in 30 s, truck data 0.5 s old
+
+Dec 3 05:58:57  CarPlay refresh: 42 updates (79 dials) in 29 s, truck data 1.6 s old
+
+Dec 3 05:58:27  CarPlay refresh: 40 updates (74 dials) in 29 s, truck data 0.3 s old
+
+Dec 3 05:57:57  CarPlay refresh: 35 updates (64 dials) in 30 s, truck data 0.2 s old
+
+Dec 3 05:57:27  CarPlay refresh: 39 updates (70 dials) in 29 s, truck data 1.0 s old
+
+Dec 3 05:56:57  CarPlay refresh: 41 updates (91 dials) in 30 s, truck data 0.9 s old
+
+Dec 3 05:56:27  CarPlay refresh: 34 updates (55 dials) in 29 s, truck data 0.6 s old
+
+Dec 3 05:56:23  CarPlay screen in the background
+
+Dec 3 05:56:23  CarPlay screen inactive
+
+Dec 3 05:55:57  CarPlay refresh: 43 updates (94 dials) in 29 s, truck data 0.5 s old
+
+Dec 3 05:55:39  CarPlay tab: Drive
+
+Dec 3 05:55:27  CarPlay refresh: 39 updates (81 dials) in 29 s, truck data 1.4 s old
+
+Dec 3 05:54:57  CarPlay refresh: 40 updates (83 dials) in 29 s, truck data 0.2 s old
+
+Dec 3 05:54:27  CarPlay refresh: 40 updates (88 dials) in 30 s, truck data 0.1 s old
+
+Dec 3 05:53:57  CarPlay refresh: 41 updates (80 dials) in 29 s, truck data 1.0 s old
+
+Dec 3 05:53:27  CarPlay refresh: 37 updates (79 dials) in 29 s, truck data 0.8 s old
+
+Dec 3 05:52:57  CarPlay refresh: 40 updates (83 dials) in 29 s, truck data 0.7 s old
+
+Dec 3 05:52:27  CarPlay refresh: 36 updates (72 dials) in 30 s, truck data 0.4 s old
+
+Dec 3 05:51:57  CarPlay refresh: 37 updates (80 dials) in 29 s, truck data 1.3 s old
+
+Dec 3 05:51:27  CarPlay refresh: 31 updates (67 dials) in 29 s, truck data 1.0 s old
+
+Dec 3 05:50:57  CarPlay refresh: 37 updates (79 dials) in 29 s, truck data 2.0 s old
+
+Dec 3 05:50:27  CarPlay refresh: 39 updates (80 dials) in 29 s, truck data 0.5 s old
+
+Dec 3 05:49:57  CarPlay refresh: 40 updates (86 dials) in 30 s, truck data 0.4 s old
+
+Dec 3 05:49:27  CarPlay refresh: 40 updates (78 dials) in 29 s, truck data 1.1 s old
+
+Dec 3 05:48:57  CarPlay refresh: 40 updates (91 dials) in 29 s, truck data 0.9 s old
+
+Dec 3 05:48:27  CarPlay refresh: 41 updates (80 dials) in 29 s, truck data 0.7 s old
+
+Dec 3 05:48:10  CarPlay screen active
+
+Dec 3 05:48:10  CarPlay screen coming to the foreground
+
+Dec 3 05:47:57  CarPlay refresh: 34 updates (70 dials) in 29 s, truck data 0.5 s old
+
+Dec 3 05:47:52  CarPlay screen in the background
+
+Dec 3 05:47:52  CarPlay screen inactive
+
+Dec 3 05:47:49  Phone screen in the background
+
+Dec 3 05:47:48  Phone screen inactive
+
+Dec 3 05:47:27  CarPlay refresh: 32 updates (134 dials) in 31 s, truck data 1.3 s old
+
+Dec 3 05:47:23  CarPlay tab: Engine
+
+Dec 3 05:47:23  CarPlay tab: Drive
+
+Dec 3 05:47:20  CarPlay tab: Engine
+
+Dec 3 05:47:19  CarPlay tab: Care
+
+Dec 3 05:47:18  CarPlay tab: Engine
+
+Dec 3 05:47:18  truck supports PIDs: 01 03 04 05 06 07 0C 0D 0E 0F 10 11 13 1C 1F 20 21 2E 2F 30 31 33 34 35 3C 3E 40 41 42 43 44 45 46 47 49 4A 4C 4D 4E 51 53 55 56 5C 5E 60 62 63 65 67 68 6D 70 77 80 87 8E 9D 9E A0
+
+Dec 3 05:47:17  CarPlay screen active
+
+Dec 3 05:47:17  CarPlay screen coming to the foreground
+
+Dec 3 05:47:13  CarPlay screen in the background
+
+Dec 3 05:47:13  CarPlay screen inactive
+
+Dec 3 05:47:09  adapter connected
+
+Dec 3 05:47:03  Phone screen active
+
+Dec 3 05:47:03  Phone screen coming to the foreground
+
+Dec 3 05:47:03  Phone screen connected
+
+Dec 3 05:46:57  CarPlay tab: Care
+
+Dec 3 05:46:56  CarPlay screen active
+
+Dec 3 05:46:56  CarPlay screen coming to the foreground
+
+> **Pending Test & Approval.** Built (37c9075). Your log answered it: the truck doesn't offer manifold pressure under the usual code (0B), but does under the wide-range one made for turbo engines (87). Garage now reads that, so Manifold and Boost should show numbers. Not yet tried in the truck.
 
 ## Care
 
@@ -39,16 +255,6 @@ Will check this tomorrow (12/3).
 ## Log
 
 ## Settings
-
-[~] is simulated drive still needed since we have the adaptor now?
-
-Yes, remove it.
-
-> **Pending Test & Approval.** Built (b6fa4f7). The Simulated drive switch is gone; Garage always reads the real adapter.
-
-[~] Change connection log to "Carplay Log"
-
-> **Pending Test & Approval.** Built (4158808). Renamed to "CarPlay Log" (Apple's spelling) under Settings > Drive Data.
 
 [?] Set Up TestFlight
 
@@ -72,10 +278,6 @@ Yes, remove it.
 
 > Done: same logo, recoloured to white on a charcoal black gradient. Confirmed by Van 2026-12-02. Commit 4158808. File: ios/Garage/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png.
 
-[x] Drive: CarPlay: add oil temp, air flow, manifold pressure, barometric pressure, boost, fuel rate and engine temp, with no speed or RPM
-
-> Done: Engine and Drive tabs of eight dials each, with no speed or RPM; labels later capitalised. Manifold and boost still show a dash and are tracked as an open item under Drive. Confirmed by Van 2026-12-02. Commits 0703021, 4158808. Code: ios/Packages/GarageCore/Sources/GarageCore/OBD/CarPlayGauge.swift, ios/Garage/CarPlay/CarPlaySceneDelegate.swift.
-
 [x] Manuals: In the manual tab when I click on a manual at the top it currently says "Isla manual" could manual have a capital M so "Isla Manual"
 
 > Done: the manual reader title reads "\<vehicle> Manual". Confirmed by Van 2026-12-02. Commit 4158808. Code: ios/Garage/Features/Manuals/ManualsView.swift.
@@ -87,3 +289,15 @@ Yes, remove it.
 [x] Settings: any title that has the second word lower case can you make the first letter uppercase?
 
 > Done: Settings titles capitalised (buttons and titles outside Settings unchanged). Confirmed by Van 2026-12-02, with one addition built the same day: the Vehicles section header no longer says "tap one to edit" (not yet seen on the phone). Commits 4158808, b6fa4f7. Code: ios/Garage/Features/Settings/.
+
+[x] Drive: CarPlay gauges: make the number inside each dial slightly smaller and make the text first letter capital (Engine Temperature, etc)
+
+> Done: dial numbers about 13% smaller; labels capitalised (Engine Temperature, Oil Temperature, with Engine Temp or Oil Temp when space is short). Confirmed by Van 2026-12-03 ("This is good"). Van asked whether the gauges can be bigger: not on CarPlay's grid, which sets each button's size itself, and CarPlay's other screens show smaller pictures. Commit 4158808. Code: ios/Garage/CarPlay/GaugeImage.swift, ios/Packages/GarageCore/Sources/GarageCore/OBD/CarPlayGauge.swift.
+
+[x] Settings: is simulated drive still needed since we have the adaptor now?
+
+> Done: the Simulated drive switch is removed; Garage always reads the real adapter (the simulator stays only for the -demo launch flag and tests). Confirmed by Van 2026-12-03. Commit b6fa4f7. Code: ios/Garage/Features/Settings/ (Drive Data screen), AppServices.wantsSimulator.
+
+[x] Settings: Change connection log to "Carplay Log"
+
+> Done: renamed to "CarPlay Log" under Settings > Drive Data. Confirmed by Van 2026-12-03. Commit 4158808. Code: ios/Garage/Features/Settings/.
