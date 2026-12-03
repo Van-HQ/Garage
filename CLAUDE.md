@@ -40,6 +40,10 @@ Verified against the repo on 2026-11-15: table names, RLS, and storage paths mat
 - Why: every night another agent reads what each Claude agent built and wrote that day, reviews it, and then clears Finished. Each Finished note must say enough for that review. Anything in Finished may be gone by morning, so never rely on it as the record: CLAUDE.md, the project's notes and git are the record.
 - If the Claude Docs or artifact tools aren't available in this session, say so. Don't guess at the doc's contents.
 
+## Watch Bill recap
+End every reply that finishes a request with one last line that starts with "Recap:", then one or two plain sentences, under 35 words. Say what you did and where it stands now, using these words where they fit: built, mocked up, waiting on your decision, waiting on your test, not built. Then say what is left or what you need from the user. No commit IDs, markdown, links or code in that line. Keep your normal reply above it; the recap is extra, not a replacement.
+Example: Recap: The Message traffic redesign is built and waiting on your test on the phone; the Watch Bill cards are mocked up in Agent Design and waiting on your pick.
+
 ## Compact Instructions
 When compacting, keep: decisions and why, rules and preferences I stated, open items and anything waiting on me, the task in progress with files in flight, and failed attempts. Drop finished work already in git, anything already in CLAUDE.md or the Garage Tweaks doc, and long tool output.
 
