@@ -1,4 +1,4 @@
-**Last Updated**: 2026-12-03 · **Tokens Used**: 130.2M · **Check**: [Garage Design](https://claude.ai/artifact/3ZJBxuALy947Q1bvTKBu7W)
+**Last Updated**: 2026-12-03 · **Tokens Used**: 130.7M · **Check**: [Garage Design](https://claude.ai/artifact/3ZJBxuALy947Q1bvTKBu7W)
 
 # Garage Tweaks
 
@@ -34,31 +34,11 @@ Let’s go with option C! Anyway to have mpg, my truck displays it but curious i
 
 [~] CarPlay manifold pressure and boost show a dash
 
-> The truck is not returning manifold pressure, and boost is calculated from it. Not a CarPlay display bug. Check after the freezing is fixed.
-
 Still not displaying, does the adaptor/truck not provide this data?
-
-> Likely the truck: barometric pressure reads fine the same way, but nothing comes back for manifold pressure. Not proven yet, and it could offer it under another code. Added (4bdf95e): on connect, the CarPlay Log now lists every reading the truck says it supports ("truck supports PIDs: …"). Send me the log after your next drive and I'll check.
 
 Here is the log for today’s drive:
 
-> Condensed by Claude (2026-12-03): 106 lines cut to the ones that mattered. The rest were 30 s CarPlay refresh reports, all normal (about 40 dial updates per 30 s, truck data under 2 s old).
-
-Dec 3 05:47:09  adapter connected
-
-Dec 3 05:47:18  truck supports PIDs: 01 03 04 05 06 07 0C 0D 0E 0F 10 11 13 1C 1F 20 21 2E 2F 30 31 33 34 35 3C 3E 40 41 42 43 44 45 46 47 49 4A 4C 4D 4E 51 53 55 56 5C 5E 60 62 63 65 67 68 6D 70 77 80 87 8E 9D 9E A0
-
-Dec 3 05:47:52–06:12:17  CarPlay in other apps three times (05:47:52–05:48:10, 05:56:23–06:04:28, 06:12:00–06:12:17); trip and truck data kept going
-
-Dec 3 06:15:14  no truck data for 10 s while the app was running
-
-Dec 3 06:15:33  closing trip: engine off (car stopped answering)
-
-Dec 3 06:15:33  trip saved: 11.9 mi, last moving 06:14:35
-
-Dec 3 06:17:35  CarPlay screen disconnected
-
-Dec 3 06:18:11  adapter lost the connection
+> Log summary (Claude, 2026-12-03 drive, 11.9 mi): the truck listed the readings it supports, including 87 (manifold pressure, now used for Manifold and Boost) and 5E (fuel rate, now used for trip mpg). Switching to other CarPlay apps three times kept the trip and gauges going. The trip ended at 06:15 after the truck stopped answering in accessory mode, which now ends it in about 3 s (see Trips). Everything else was normal 30 s refresh reports.
 
 > **Pending Test & Approval.** Built (37c9075). Your log answered it: the truck doesn't offer manifold pressure under the usual code (0B), but does under the wide-range one made for turbo engines (87). Garage now reads that, so Manifold and Boost should show numbers. Not yet tried in the truck.
 
