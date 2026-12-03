@@ -40,6 +40,7 @@ Native SwiftUI port of the Garage web app (Next.js in the repo root). Personal u
 - Code: `Garage/CarPlay/CarPlaySceneDelegate.swift` (Care list + live Drive tabs), routed by `Garage/App/AppDelegate.swift`. The scene manifest is in `project.yml`.
 - Simulator builds pick up `Garage/Garage.entitlements` automatically. Test with the Simulator's I/O > External Displays > CarPlay.
 - Device builds do not use the entitlement until the matching profile exists. Once Apple's approved category is on the App ID and a profile is generated, add `CODE_SIGN_ENTITLEMENTS = Garage/Garage.entitlements` to `Config/Config.local.xcconfig`. The key in the entitlements file must match the approved category, or signing fails.
+- Manifold pressure: the 2024 Tacoma answers the wide-range PID 0x87, not 0x0B (supported-PID log, 2026-12-03); `OBDPID.manifoldPressure` uses whichever answers.
 - Engine and Drive tabs: each a `CPGridTemplate` of eight dials (the most it takes; CarPlay sets their size and layout). No speed or RPM: the truck's dash has them. (`GarageCore/OBD/CarPlayGauge.swift` has the rules, `Garage/CarPlay/GaugeImage.swift` draws them), refreshed every 0.5 s, only when a dial changed (or a tab is opened), by replacing the whole set with `updateGridButtons`; a car screen that ignored single-dial edits froze on its startup values. `DiagnosticsLog` notes a CarPlay refresh summary every 30 s and each tab opened. Personal project, so Apple's 10 s refresh guideline is deliberately not followed. A grid's title renames its tab, so connection status goes in the first dial's label.
 - Tabs: Care, Engine, Drive, Codes. `OBDSession` asks the connected car for trouble codes every 60 s and keeps `alerts` (hot coolant at 110 °C / 230 °F, or a trouble code the car reports). The rules live in `GarageCore/OBD/DriveAlerts.swift`. CarPlay shows each alert once as a full-screen `CPAlertTemplate`; an alert can fire again after its cause clears.
 
@@ -51,7 +52,7 @@ Native SwiftUI port of the Garage web app (Next.js in the repo root). Personal u
 
 ## Ending and saving trips
 
-- A trip ends by itself after 3 minutes stopped or with no speed data, or sooner when the engine is off while stopped: 0 RPM for 10 s, or a connected car answering nothing for 30 s (`TripRecorder.engineOff`). Stop / End trip ends it at once. A dropped adapter does not: the trip is held, reconnect is retried every 15 s, and only GPS speed of 15 km/h or more counts meanwhile. `TripController.closeIdleTrip` runs every 5 s, on app open, and from CarPlay. (The 2024 Tacoma TRD Sport is assumed to have no engine auto stop-start; owner reports only.)
+- A trip ends by itself after 3 minutes stopped or with no speed data, or sooner when the engine is off while stopped: 0 RPM for 5 s, or a connected car answering nothing for 12 s (in accessory mode the truck answers nothing) (`TripRecorder.engineOff`). Stop / End trip ends it at once. A dropped adapter does not: the trip is held, reconnect is retried every 15 s, and only GPS speed of 15 km/h or more counts meanwhile. `TripController.closeIdleTrip` runs every 5 s, on app open, and from CarPlay. (The 2024 Tacoma TRD Sport is assumed to have no engine auto stop-start; owner reports only.)
 - The trip in progress is written to `active-trip.json` (`ActiveTripFile`) so closing the app doesn't lose it.
 
 ## Connecting and settings

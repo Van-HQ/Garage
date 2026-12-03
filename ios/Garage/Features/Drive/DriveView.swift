@@ -58,10 +58,10 @@ struct DriveView: View {
         if let oil = obd.value(.engineOilTemperature) { tile("Oil temp", fahrenheit(oil), unit: "°F", symbol: "drop.degreesign") }
         if let ambient = obd.value(.ambientAirTemperature) { tile("Outside air", fahrenheit(ambient), unit: "°F", symbol: "thermometer.sun") }
         if let maf = obd.value(.massAirFlow) { tile("Air flow", maf, unit: "g/s", symbol: "wind", decimals: 1) }
-        if let map = obd.value(.intakeManifoldPressure) { tile("Manifold pressure", map * 0.145038, unit: "psi", symbol: "gauge.medium", decimals: 1) }
+        if let map = OBDPID.manifoldPressure(obd.value) { tile("Manifold pressure", map * 0.145038, unit: "psi", symbol: "gauge.medium", decimals: 1) }
         if let timing = obd.value(.timingAdvance) { tile("Timing advance", timing, unit: "°", symbol: "timer", decimals: 1, signed: true) }
         if let baro = obd.value(.barometricPressure) { tile("Barometric", baro * 0.145038, unit: "psi", symbol: "barometer", decimals: 1) }
-        if let manifold = obd.value(.intakeManifoldPressure), let outside = obd.value(.barometricPressure) {
+        if let manifold = OBDPID.manifoldPressure(obd.value), let outside = obd.value(.barometricPressure) {
             tile("Boost", (manifold - outside) * 0.145038, unit: "psi", symbol: "gauge.high", decimals: 1)
         }
         if let rate = obd.value(.fuelRate) { tile("Fuel rate", rate * 0.264172, unit: "gal/h", symbol: "drop", decimals: 1) }

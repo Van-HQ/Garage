@@ -21,11 +21,14 @@ public enum OBDPID: UInt8, CaseIterable, Sendable, Codable {
     case ambientAirTemperature = 0x46
     case engineOilTemperature = 0x5C
     case fuelRate = 0x5E
+    /// Manifold pressure with a wider range, for turbo engines (the 2024 Tacoma answers this, not 0x0B).
+    case intakeManifoldPressureWide = 0x87
 
     /// How many data bytes the reply carries.
     public var byteCount: Int {
         switch self {
         case .rpm, .controlModuleVoltage, .massAirFlow, .runTime, .fuelRate: 2
+        case .intakeManifoldPressureWide: 3
         default: 1
         }
     }
@@ -58,6 +61,11 @@ public enum OBDPID: UInt8, CaseIterable, Sendable, Codable {
             return (a * 256 + Double(bytes[1])) / 1000
         case .fuelRate:
             return (a * 256 + Double(bytes[1])) / 20 // litres per hour
+        case .intakeManifoldPressureWide:
+            // A says which sensors exist (bit 0: sensor A, bit 1: sensor B); each is 2 bytes in 1/32 kPa.
+            if bytes[0] & 1 != 0 { return (Double(bytes[1]) * 256 + Double(bytes[2])) / 32 }
+            if bytes[0] & 2 != 0, bytes.count >= 5 { return (Double(bytes[3]) * 256 + Double(bytes[4])) / 32 }
+            return nil
         }
     }
 
@@ -89,6 +97,8 @@ public enum OBDPID: UInt8, CaseIterable, Sendable, Codable {
             return word(value * 1000)
         case .fuelRate:
             return word(value * 20)
+        case .intakeManifoldPressureWide:
+            return [0x01] + word(value * 32) + [0, 0]
         }
     }
 }
@@ -100,6 +110,13 @@ public struct OBDReading: Hashable, Sendable {
 
     public init(pid: OBDPID, value: Double, timestamp: Date) {
         self.pid = pid; self.value = value; self.timestamp = timestamp
+    }
+}
+
+extension OBDPID {
+    /// Manifold pressure in kPa from whichever PID the car answers.
+    public static func manifoldPressure(_ reading: (OBDPID) -> Double?) -> Double? {
+        reading(.intakeManifoldPressure) ?? reading(.intakeManifoldPressureWide)
     }
 }
 
@@ -117,7 +134,7 @@ public struct OBDSamplingPlan: Sendable {
     }
 
     public static let standard = OBDSamplingPlan(
-        fastPIDs: [.rpm, .speed, .throttlePosition, .engineLoad, .intakeManifoldPressure, .massAirFlow],
+        fastPIDs: [.rpm, .speed, .throttlePosition, .engineLoad, .intakeManifoldPressure, .intakeManifoldPressureWide, .massAirFlow],
         slowPIDs: [.coolantTemperature, .intakeAirTemperature, .shortTermFuelTrim, .longTermFuelTrim, .fuelLevel, .controlModuleVoltage,
          // Not every car answers these; a "NO DATA" reply is skipped, so only what the car supports shows up.
          .timingAdvance, .runTime, .barometricPressure, .ambientAirTemperature, .engineOilTemperature, .fuelRate],

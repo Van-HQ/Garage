@@ -24,6 +24,7 @@ final class CarPlayGaugeTests: XCTestCase {
         XCTAssertEqual(CarPlayGauge.make(.boost, raw: -60).value, "-8.7")
         XCTAssertEqual(CarPlayGauge.make(.boost, raw: -60).fraction, 0)
         XCTAssertNil(boost([.intakeManifoldPressure: 181]))
+        XCTAssertEqual(boost([.intakeManifoldPressureWide: 181, .barometricPressure: 101]), 80)
     }
 
     func testTwoScreensOfEightWithNoRepeatsOrSpeed() {
@@ -83,5 +84,24 @@ final class CarPlayGaugeTests: XCTestCase {
 
     func testTinyChangesDoNotRedraw() {
         XCTAssertEqual(CarPlayGauge.make(.airflow, raw: 130.1), CarPlayGauge.make(.airflow, raw: 130.3))
+    }
+}
+
+final class WideManifoldPressureTests: XCTestCase {
+    func testDecodesSensorA() {
+        // 0x0BE0 / 32 = 95 kPa
+        XCTAssertEqual(ELM327.parseLiveData("41 87 01 0B E0 00 00", for: .intakeManifoldPressureWide), 95)
+        XCTAssertEqual(ELM327.parseLiveData("7E8 07 41 87 03 0B E0 0C 00", for: .intakeManifoldPressureWide), 95)
+    }
+
+    func testFallsBackToSensorBAndSkipsNoSensor() {
+        XCTAssertEqual(ELM327.parseLiveData("41 87 02 00 00 0C 80", for: .intakeManifoldPressureWide), 100)
+        XCTAssertNil(ELM327.parseLiveData("41 87 00 00 00 00 00", for: .intakeManifoldPressureWide))
+        XCTAssertNil(ELM327.parseLiveData("NO DATA", for: .intakeManifoldPressureWide))
+    }
+
+    func testRoundTrips() {
+        let bytes = OBDPID.intakeManifoldPressureWide.encode(181)
+        XCTAssertEqual(OBDPID.intakeManifoldPressureWide.decode(bytes), 181)
     }
 }

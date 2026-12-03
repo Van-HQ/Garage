@@ -59,7 +59,7 @@ public enum SimulatedDrive {
             return max(5, 62 - elapsed / 600)
         case .controlModuleVoltage:
             return 14.1 + 0.1 * sin(elapsed / 6)
-        case .intakeManifoldPressure:
+        case .intakeManifoldPressure, .intakeManifoldPressureWide:
             return kmh < 1 ? 34 : min(95, max(20, 38 + kmh * 0.4 + accel * 6))
         case .timingAdvance:
             return 12 + 6 * sin(elapsed / 9)

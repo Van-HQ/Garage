@@ -62,10 +62,10 @@ public struct TripRecorder: Sendable {
         /// A stop this long ends the trip.
         public var endAfterStopped: TimeInterval = 180
         /// Stopped with the engine reading 0 RPM this long ends the trip.
-        public var engineOffAfter: TimeInterval = 10
-        /// Stopped with a connected car answering nothing this long ends the trip. Longer than an
-        /// adapter that has stopped answering takes to be dropped (about 18 s).
-        public var carSilentAfter: TimeInterval = 30
+        public var engineOffAfter: TimeInterval = 5
+        /// Stopped with a connected car answering nothing this long ends the trip. With the engine off
+        /// in accessory mode the truck answers nothing (2026-12-03 log).
+        public var carSilentAfter: TimeInterval = 12
         /// One saved sample of each value per this many seconds.
         public var sampleInterval: TimeInterval = 15
         /// Gaps in the speed data longer than this aren't counted as driving.

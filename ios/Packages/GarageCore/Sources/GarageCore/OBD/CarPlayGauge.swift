@@ -31,12 +31,12 @@ public struct CarPlayGauge: Equatable, Sendable {
         case .oil: reading(.engineOilTemperature)
         case .boost:
             // Pressure above the air outside. Negative is vacuum.
-            if let manifold = reading(.intakeManifoldPressure), let outside = reading(.barometricPressure) {
+            if let manifold = OBDPID.manifoldPressure(reading), let outside = reading(.barometricPressure) {
                 manifold - outside
             } else {
                 nil
             }
-        case .manifold: reading(.intakeManifoldPressure)
+        case .manifold: OBDPID.manifoldPressure(reading)
         case .barometric: reading(.barometricPressure)
         case .airflow: reading(.massAirFlow)
         case .fuelRate: reading(.fuelRate)
