@@ -27,6 +27,7 @@ Verified against the repo on 2026-11-15: table names, RLS, and storage paths mat
 - `[?]` is for decisions: mock options in Garage Design first and wait for my pick.
 - Re-read the doc before every edit. Don't reword my items. Update the "Last updated · Tokens used · Check" line each edit.
 - Full rules live in memory (garage-tweaks-doc-rules).
+- After any edit to the Tweaks doc, read the whole doc and write it as plain Markdown to docs/tweaks-export.md. Keep the item keys ([ ], [~], [x], [?]), the section order, the Pending Test & Approval notes and the Finished section, and put the doc's Last updated line at the top. Commit it with the work. The doc stays the source of truth; the file is a read-only copy. Once a task is done, merge or push so the file reaches the default branch.
 
 ### Tweaks doc: Finished section (decided 2026-12-01)
 - Keep the doc's existing area sections and order. One "Finished" section sits at the very bottom, below everything else, for features that are built and that I've approved.
