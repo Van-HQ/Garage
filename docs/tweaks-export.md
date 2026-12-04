@@ -1,4 +1,4 @@
-**Last Updated**: 2026-12-03 · **Tokens Used**: 130.7M · **Check**: [Garage Design](https://claude.ai/artifact/3ZJBxuALy947Q1bvTKBu7W)
+**Last Updated**: 2026-12-04 · **Tokens Used**: 132.1M · **Check**: [Garage Design](https://claude.ai/artifact/3ZJBxuALy947Q1bvTKBu7W)
 
 # Garage Tweaks
 
@@ -10,39 +10,19 @@ Status Key: [ ] Open, [~] In Progress, [x] Done, [?] Needs Decision
 
 ## Drive
 
-[~] New request: i noticed the fuel gauge goes all over the place when driving it’s not an accurate cause it jumps.
+[?] New request: i noticed the fuel gauge goes all over the place when driving it’s not an accurate cause it jumps.
 
-> **Pending Test & Approval.** Built (862b731). The truck's fuel level swings as fuel sloshes in the tank, so the Fuel gauge now shows the average of the last 2 minutes instead of each reading. It will move slowly, not jump. Not yet tried in the truck.
+It’s more consistent but is a bit inaccurate, realistically i probably don’t need this one since it’s on my dash, but i don’t want an empty spot; anything we could put there? if not fuel is fine.
 
-[~] Trips save and close automatically, without tapping End trip, with a CarPlay trip summary after a drive
-
-I noticed when i navigated away from the app on carplay, it ended my trip when i went back to it  so better but i got two trip summaries throughout my single trip.
-
-Yes, also allow it to be in other apps and still hold the trip. Anyway for the adaptor to see if the car engine is turned off? I’ll usually turn off the car and sit in it for a moment with accessory mode activated. Maybe then is when the trip summary can trigger if the device see the state of the engine.
-
-The recent fix worked! It doesn’t end the trip when i toggle away in carplay, although could we reduce the accessory mode timer? a minute is long and any garage designs for the trip summary? right now it’s bland.
-
-Yeah i don’t have auto start/stop so the 5s at 0rpm makes sense could even do 3s and get rid of the 12s of the truck not answering. Seems more efficient that way.
-
-> **Pending Test & Approval.** Built (862b731): 3 s at 0 RPM while stopped ends the trip, and the 12 s "truck not answering" rule is gone. One catch from today's log: in accessory mode the truck doesn't report 0 RPM, it answers "NO DATA". Garage now treats that answer as 0 RPM, so accessory mode still ends the trip in about 3 s. Switching to other CarPlay apps already holds the trip (worked today). Earlier work: 1dc596f, 7ddb353, 37c9075. Not yet tried in the truck.
+> Options for that spot on the Drive tab: 1) Live MPG, instant miles per gallon from the fuel rate and speed the truck already reports (my pick, since you asked about mpg). 2) Outside Temp, which the truck also reports. 3) Keep Fuel. The 2-minute average (862b731) stays if you keep it. Which one?
 
 [~] CarPlay trip summary: Garage designs, right now it's bland
 
 Let’s go with option C! Anyway to have mpg, my truck displays it but curious if that’s possible.
 
-> **Pending Test & Approval.** Built option C (862b731), with mpg. The pop-up reads "11.9 mi · 28 min", then "Isla · Avg 25 mph · 24 mpg · Ended 6:15 AM", with Trip Log and Done. Trip Log opens a screen with every number: distance, time, average, top speed, mpg, fuel used and end time. Mpg comes from the fuel the truck reports burning (fuel rate, or air flow if that's missing), so it should land close to the truck's own trip mpg. A trip under half a mile shows no mpg. The alert's layout is CarPlay's own, so it may wrap differently than the mockup. Not yet seen on a car screen. A live mpg dial is possible too if you want one.
+Where is mpg? The design is good but didn’t see mpg.
 
-[~] CarPlay manifold pressure and boost show a dash
-
-Still not displaying, does the adaptor/truck not provide this data?
-
-Here is the log for today’s drive:
-
-> Log summary (Claude, 2026-12-03 drive, 11.9 mi): the truck listed the readings it supports, including 87 (manifold pressure, now used for Manifold and Boost) and 5E (fuel rate, now used for trip mpg). Switching to other CarPlay apps three times kept the trip and gauges going. The trip ended at 06:15 after the truck stopped answering in accessory mode, which now ends it in about 3 s (see Trips). Everything else was normal 30 s refresh reports.
-
-> **Pending Test & Approval.** Built (37c9075). Your log answered it: the truck doesn't offer manifold pressure under the usual code (0B), but does under the wide-range one made for turbo engines (87). Garage now reads that, so Manifold and Boost should show numbers. Not yet tried in the truck.
-
-Sweet will check this on the next drive.
+> **Pending Test & Approval.** Built option C (862b731), fixed today (43659d4) from your notes: CarPlay ignored the line break in the pop-up, which ran "min" into "Isla" and left the text off-centre, so it is now one centred line: "11.9 mi · 28 min · Isla · Avg 25 mph · 24 mpg · Ended 6:15 AM". Trip Log and Done stay. About mpg: a summary shows on the next CarPlay connection after a drive, so the one you saw was most likely the 12-03 trip, recorded before the mpg build. Today's trip should show mpg on your next connection; if not, send the CarPlay Log. Not yet seen on a car screen.
 
 ## Care
 
@@ -51,6 +31,14 @@ Sweet will check this on the next drive.
 ## Log
 
 ## Settings
+
+[~] Can you match the settings layout? most of it is matched with the 2nd image except the first row. The first is Garage, the second is Forge.
+
+(screenshot in the doc)
+
+(screenshot in the doc)
+
+> **Pending Test & Approval.** Built (43659d4): the top row now matches Forge, your initial in a ringed circle and your name, no email. Set the name on the Account screen (tap the row); until then it reads "Your profile". The name is kept on the phone. Not yet seen on the phone.
 
 [?] Set Up TestFlight
 
@@ -97,3 +85,11 @@ Sweet will check this on the next drive.
 [x] Settings: Change connection log to "Carplay Log"
 
 > Done: renamed to "CarPlay Log" under Settings > Drive Data. Confirmed by Van 2026-12-03. Commit 4158808. Code: ios/Garage/Features/Settings/.
+
+[x] Drive: Trips save and close automatically, without tapping End trip, with a CarPlay trip summary after a drive
+
+> Done: trips close on their own. Switching to other CarPlay apps holds the trip; a dropped adapter holds it and retries; 3 minutes stopped closes it; engine off while stopped (0 RPM, or the truck's "NO DATA" in accessory mode) closes it after 3 s. Confirmed by Van 2026-12-04 ("It worked!", though it seemed longer than 3 s). Follow-up built the same day, not yet tested: the check runs every second instead of every 5 s. Van's summary notes (centring, missing space, mpg) moved to the trip summary item. Commits 1dc596f, 7ddb353, 37c9075, 862b731, 43659d4. Code: ios/Packages/GarageCore/Sources/GarageCore/OBD/TripRecorder.swift (engineOff), ios/Packages/GarageCore/Sources/GarageCore/OBD/ELM327Source.swift (NO DATA as 0 RPM), ios/Garage/Data/TripController.swift (closeIdleTrip).
+
+[x] Drive: CarPlay manifold pressure and boost show a dash
+
+> Done: the truck doesn't answer the usual manifold pressure code (0B) but does answer the wide-range one (87), found from the supported-PID list added to the CarPlay Log. Manifold and Boost now read it. Confirmed by Van 2026-12-04 ("Worked great, clear it"). Commits 4bdf95e (PID list in the log), 37c9075. Code: ios/Packages/GarageCore/Sources/GarageCore/OBD/OBDPID.swift (manifoldPressure), ios/Packages/GarageCore/Sources/GarageCore/OBD/CarPlayGauge.swift.
