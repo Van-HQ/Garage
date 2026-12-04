@@ -71,11 +71,11 @@ final class TripController {
         Task { [weak self] in
             var beat = 0
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(5))
+                try? await Task.sleep(for: .seconds(1))
                 guard let self else { return }
                 self.closeIdleTrip()
                 beat += 1
-                if beat % 3 == 0, self.heldSince != nil { self.obd.autoConnect() }
+                if beat % 15 == 0, self.heldSince != nil { self.obd.autoConnect() }
             }
         }
     }

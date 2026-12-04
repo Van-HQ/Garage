@@ -357,7 +357,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
                 }
             }
             let done = CPAlertAction(title: "Done", style: .cancel, handler: ok.handler)
-            alert = CPAlertTemplate(titleVariants: ["\(summary.cardTitle)\n\(summary.cardDetail())", summary.cardTitle],
+            alert = CPAlertTemplate(titleVariants: ["\(summary.cardTitle) · \(summary.cardDetail())", summary.cardTitle],
                                     actions: [log, done])
         } else {
             // CPAlertTemplate has no separate body text, so the message rides in the title variants (longest first).

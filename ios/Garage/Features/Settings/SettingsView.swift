@@ -5,6 +5,7 @@ struct SettingsView: View {
     @Environment(AuthModel.self) private var auth
     @Environment(\.dismiss) private var dismiss
     @State private var confirmingSignOut = false
+    @AppStorage("profile.displayName") private var displayName = ""
 
     private var email: String {
         if case .signedIn(let user) = auth.state { return user.email ?? "" }
@@ -70,15 +71,15 @@ struct SettingsView: View {
     private var profileCard: some View {
         Panel(padding: 16) {
             HStack(spacing: 14) {
-                Text(String(email.prefix(1)).uppercased())
-                    .font(.system(size: 22, weight: .semibold))
+                Text(String((displayName.isEmpty ? email : displayName).prefix(1)).uppercased())
+                    .font(.system(size: 20, weight: .semibold))
                     .foregroundStyle(Theme.foreground)
                     .frame(width: 52, height: 52)
-                    .background(Theme.hairline.opacity(0.6), in: Circle())
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Account").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.foreground)
-                    Text(email).font(.footnote).foregroundStyle(Theme.muted).lineLimit(1)
-                }
+                    .background(Circle().fill(Theme.hairline.opacity(0.6)))
+                    .overlay(Circle().strokeBorder(Theme.hairline, lineWidth: 1))
+                Text(displayName.isEmpty ? "Your profile" : displayName)
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Theme.foreground)
                 Spacer()
                 Image(systemName: "chevron.right")
                     .font(.system(size: 12, weight: .semibold))
@@ -130,9 +131,12 @@ private struct SettingsLink<Destination: View>: View {
 
 private struct AccountSettingsView: View {
     @Environment(AuthModel.self) private var auth
+    @AppStorage("profile.displayName") private var displayName = ""
 
     var body: some View {
         Form {
+            TextField("Name", text: $displayName)
+                .textInputAutocapitalization(.words)
             if case .signedIn(let user) = auth.state {
                 LabeledContent("Signed in as", value: user.email ?? "Unknown")
             }
