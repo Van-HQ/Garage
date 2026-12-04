@@ -1,4 +1,4 @@
-**Last Updated**: 2026-12-04 · **Tokens Used**: 132.1M · **Check**: [Garage Design](https://claude.ai/artifact/3ZJBxuALy947Q1bvTKBu7W)
+**Last Updated**: 2026-12-04 · **Tokens Used**: 132.7M · **Check**: [Garage Design](https://claude.ai/artifact/3ZJBxuALy947Q1bvTKBu7W)
 
 # Garage Tweaks
 
@@ -10,19 +10,13 @@ Status Key: [ ] Open, [~] In Progress, [x] Done, [?] Needs Decision
 
 ## Drive
 
-[?] New request: i noticed the fuel gauge goes all over the place when driving it’s not an accurate cause it jumps.
+[~] New request: i noticed the fuel gauge goes all over the place when driving it’s not an accurate cause it jumps.
 
 It’s more consistent but is a bit inaccurate, realistically i probably don’t need this one since it’s on my dash, but i don’t want an empty spot; anything we could put there? if not fuel is fine.
 
-> Options for that spot on the Drive tab: 1) Live MPG, instant miles per gallon from the fuel rate and speed the truck already reports (my pick, since you asked about mpg). 2) Outside Temp, which the truck also reports. 3) Keep Fuel. The 2-minute average (862b731) stays if you keep it. Which one?
+Lets do mpg and if i don't like we can go back to the fuel!
 
-[~] CarPlay trip summary: Garage designs, right now it's bland
-
-Let’s go with option C! Anyway to have mpg, my truck displays it but curious if that’s possible.
-
-Where is mpg? The design is good but didn’t see mpg.
-
-> **Pending Test & Approval.** Built option C (862b731), fixed today (43659d4) from your notes: CarPlay ignored the line break in the pop-up, which ran "min" into "Isla" and left the text off-centre, so it is now one centred line: "11.9 mi · 28 min · Isla · Avg 25 mph · 24 mpg · Ended 6:15 AM". Trip Log and Done stay. About mpg: a summary shows on the next CarPlay connection after a drive, so the one you saw was most likely the 12-03 trip, recorded before the mpg build. Today's trip should show mpg on your next connection; if not, send the CarPlay Log. Not yet seen on a car screen.
+> **Pending Test & Approval.** Built (c66a4e7): the Fuel spot on the CarPlay Drive tab is now a Live MPG dial, miles per gallon right now from your speed and the fuel the truck reports burning. It reads 0 when stopped and 99 when coasting with the fuel cut off, so expect it to swing like the truck's own instant mpg. The truck is now asked for fuel rate every half second so the dial keeps up. Fuel stays in the code, so switching back is a one-line change. Not yet tried in the truck.
 
 ## Care
 
@@ -31,14 +25,6 @@ Where is mpg? The design is good but didn’t see mpg.
 ## Log
 
 ## Settings
-
-[~] Can you match the settings layout? most of it is matched with the 2nd image except the first row. The first is Garage, the second is Forge.
-
-(screenshot in the doc)
-
-(screenshot in the doc)
-
-> **Pending Test & Approval.** Built (43659d4): the top row now matches Forge, your initial in a ringed circle and your name, no email. Set the name on the Account screen (tap the row); until then it reads "Your profile". The name is kept on the phone. Not yet seen on the phone.
 
 [?] Set Up TestFlight
 
@@ -93,3 +79,11 @@ Where is mpg? The design is good but didn’t see mpg.
 [x] Drive: CarPlay manifold pressure and boost show a dash
 
 > Done: the truck doesn't answer the usual manifold pressure code (0B) but does answer the wide-range one (87), found from the supported-PID list added to the CarPlay Log. Manifold and Boost now read it. Confirmed by Van 2026-12-04 ("Worked great, clear it"). Commits 4bdf95e (PID list in the log), 37c9075. Code: ios/Packages/GarageCore/Sources/GarageCore/OBD/OBDPID.swift (manifoldPressure), ios/Packages/GarageCore/Sources/GarageCore/OBD/CarPlayGauge.swift.
+
+[x] Drive: CarPlay trip summary: Garage designs, right now it's bland
+
+> Done: design option C from Garage Design. After a drive, CarPlay pops up one centred line, e.g. "11.9 mi · 28 min · Isla · Avg 25 mph · 24 mpg · Ended 6:15 AM", with Trip Log (a screen with every number: distance, time, average, top speed, mpg, fuel used, end time) and Done. Mpg comes from fuel burned during the trip (fuel rate, or air flow if missing). A line break in the alert was ignored by CarPlay, so it became one line. Confirmed by Van 2026-12-04 ("Got it! Clear it"). Commits 862b731, 43659d4. Code: ios/Garage/CarPlay/CarPlaySceneDelegate.swift (presentNextModal, tripLogTemplate), ios/Packages/GarageCore/Sources/GarageCore/OBD/TripSummary.swift, TripRecorder.swift (fuelUsedGallons, mpg).
+
+[x] Settings: Can you match the settings layout? most of it is matched with the 2nd image except the first row. The first is Garage, the second is Forge.
+
+> Done: the Settings top row matches Forge: initial in a ringed circle and a name, no email. The name is set on the Account screen and kept on the phone (no backend change); until set, the row reads "Your profile". Confirmed by Van 2026-12-04 ("Looks good, clear it"). Commit 43659d4. Code: ios/Garage/Features/Settings/SettingsView.swift (profileCard, AccountSettingsView).
