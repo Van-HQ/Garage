@@ -122,6 +122,13 @@ extension OBDPID {
 
 /// How often each value is asked for. Fast-changing values are polled quickly;
 /// temperatures, trims, fuel and voltage barely move and are polled slowly.
+extension OBDPID {
+    /// Fuel burned (L/h) from air flow (g/s): petrol burns at about 14.7 g of air per g of fuel, and a litre weighs about 745 g.
+    public static func litersPerHour(airFlow gramsPerSecond: Double) -> Double {
+        gramsPerSecond * 3600 / 14.7 / 745
+    }
+}
+
 public struct OBDSamplingPlan: Sendable {
     public var fastPIDs: [OBDPID]
     public var slowPIDs: [OBDPID]
@@ -134,10 +141,10 @@ public struct OBDSamplingPlan: Sendable {
     }
 
     public static let standard = OBDSamplingPlan(
-        fastPIDs: [.rpm, .speed, .throttlePosition, .engineLoad, .intakeManifoldPressure, .intakeManifoldPressureWide, .massAirFlow],
+        fastPIDs: [.rpm, .speed, .throttlePosition, .engineLoad, .intakeManifoldPressure, .intakeManifoldPressureWide, .massAirFlow, .fuelRate],
         slowPIDs: [.coolantTemperature, .intakeAirTemperature, .shortTermFuelTrim, .longTermFuelTrim, .fuelLevel, .controlModuleVoltage,
          // Not every car answers these; a "NO DATA" reply is skipped, so only what the car supports shows up.
-         .timingAdvance, .runTime, .barometricPressure, .ambientAirTemperature, .engineOilTemperature, .fuelRate],
+         .timingAdvance, .runTime, .barometricPressure, .ambientAirTemperature, .engineOilTemperature],
         fastInterval: 0.5,
         slowInterval: 5
     )

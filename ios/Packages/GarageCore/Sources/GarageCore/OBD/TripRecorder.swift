@@ -278,8 +278,7 @@ public struct TripRecorder: Sendable {
         case .fuelRate:
             Self.integrate(reading.value, at: reading.timestamp, total: &trip.fuelRateLiters, last: &trip.lastFuelRate)
         case .massAirFlow:
-            // Petrol burns at about 14.7 g of air per g of fuel, and a litre weighs about 745 g.
-            Self.integrate(reading.value * 3600 / 14.7 / 745, at: reading.timestamp, total: &trip.airFlowLiters, last: &trip.lastAirFlowRate)
+            Self.integrate(OBDPID.litersPerHour(airFlow: reading.value), at: reading.timestamp, total: &trip.airFlowLiters, last: &trip.lastAirFlowRate)
         default: break
         }
 

@@ -4,7 +4,7 @@ import Foundation
 public struct CarPlayGauge: Equatable, Sendable {
     public enum Kind: CaseIterable, Sendable {
         case coolant, oil, boost, manifold, barometric, airflow, fuelRate, battery
-        case throttle, load, intake, fuel, shortTrim, longTrim, tripMiles, tripTime
+        case throttle, load, intake, fuel, mpg, shortTrim, longTrim, tripMiles, tripTime
     }
 
     /// The two gauge screens. CarPlay's grid takes eight at most, which a wide screen shows as
@@ -17,7 +17,7 @@ public struct CarPlayGauge: Equatable, Sendable {
         public var kinds: [Kind] {
             switch self {
             case .engine: [.coolant, .oil, .boost, .manifold, .barometric, .airflow, .fuelRate, .battery]
-            case .drive: [.throttle, .load, .intake, .fuel, .shortTrim, .longTrim, .tripMiles, .tripTime]
+            case .drive: [.throttle, .load, .intake, .mpg, .shortTrim, .longTrim, .tripMiles, .tripTime]
             }
         }
     }
@@ -45,6 +45,8 @@ public struct CarPlayGauge: Equatable, Sendable {
         case .load: reading(.engineLoad)
         case .intake: reading(.intakeAirTemperature)
         case .fuel: reading(.fuelLevel)
+        case .mpg: instantMPG(speedKmh: reading(.speed),
+                              litersPerHour: reading(.fuelRate) ?? reading(.massAirFlow).map(OBDPID.litersPerHour(airFlow:)))
         case .shortTrim: reading(.shortTermFuelTrim)
         case .longTrim: reading(.longTermFuelTrim)
         case .tripMiles: trip?.miles
@@ -99,6 +101,7 @@ public struct CarPlayGauge: Equatable, Sendable {
         case .load: (name, unit) = ("Engine Load", "load")
         case .intake: (name, unit) = ("Intake Air", "°F")
         case .fuel: (name, unit) = ("Fuel", "tank")
+        case .mpg: (name, unit) = ("MPG", "live")
         case .shortTrim: (name, unit) = ("Short Trim", "fuel")
         case .longTrim: (name, unit) = ("Long Trim", "fuel")
         case .tripMiles: (name, unit) = ("Trip", "mi")
@@ -135,6 +138,9 @@ public struct CarPlayGauge: Equatable, Sendable {
             } else {
                 tone = .good
             }
+        case .mpg:
+            text = whole(raw)
+            fraction = raw / 40
         case .battery:
             text = String(format: "%.1f", raw)
             fraction = (raw - 10) / 6
@@ -194,6 +200,15 @@ public struct CarPlayGauge: Equatable, Sendable {
     }
 
     private static let psiPerKilopascal = 0.145038
+
+    /// Miles per gallon right now. 0 when stopped; capped at 99, which is what coasting with the fuel cut off reads.
+    public static func instantMPG(speedKmh: Double?, litersPerHour: Double?) -> Double? {
+        guard let speedKmh, let litersPerHour else { return nil }
+        if speedKmh < 1 { return 0 }
+        let gallonsPerHour = litersPerHour * 0.264172
+        guard gallonsPerHour > 0.01 else { return 99 }
+        return min(99, speedKmh / 1.609344 / gallonsPerHour)
+    }
 
     private static func oneDecimal(_ value: Double) -> String {
         let text = String(format: "%.1f", value)

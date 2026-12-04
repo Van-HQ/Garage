@@ -30,7 +30,8 @@ final class CarPlayGaugeTests: XCTestCase {
     func testTwoScreensOfEightWithNoRepeatsOrSpeed() {
         let all = CarPlayGauge.Screen.allCases.flatMap(\.kinds)
         XCTAssertEqual(CarPlayGauge.Screen.allCases.map(\.kinds.count), [8, 8])
-        XCTAssertEqual(all, CarPlayGauge.Kind.allCases)
+        // Fuel is off screen for now (Live MPG took its spot, 2026-12-04) but kept so it can come back.
+        XCTAssertEqual(all, CarPlayGauge.Kind.allCases.filter { $0 != .fuel })
     }
 
     func testTripDialsAreIdleWhenNothingIsRecording() {
@@ -103,5 +104,26 @@ final class WideManifoldPressureTests: XCTestCase {
     func testRoundTrips() {
         let bytes = OBDPID.intakeManifoldPressureWide.encode(181)
         XCTAssertEqual(OBDPID.intakeManifoldPressureWide.decode(bytes), 181)
+    }
+}
+
+final class LiveMPGTests: XCTestCase {
+    func testInstantMPG() {
+        // 60 mph burning 2.5 gal/h is 24 mpg.
+        let mpg = CarPlayGauge.instantMPG(speedKmh: 96.56064, litersPerHour: 2.5 / 0.264172)
+        XCTAssertEqual(mpg ?? 0, 24, accuracy: 0.01)
+        XCTAssertEqual(CarPlayGauge.instantMPG(speedKmh: 0, litersPerHour: 3), 0)
+        XCTAssertEqual(CarPlayGauge.instantMPG(speedKmh: 80, litersPerHour: 0), 99)
+        XCTAssertNil(CarPlayGauge.instantMPG(speedKmh: 80, litersPerHour: nil))
+        XCTAssertEqual(CarPlayGauge.make(.mpg, raw: 23.6).value, "24")
+        XCTAssertEqual(CarPlayGauge.Screen.drive.kinds.count, 8)
+        XCTAssertTrue(CarPlayGauge.Screen.drive.kinds.contains(.mpg))
+    }
+
+    func testMPGFallsBackToAirFlow() {
+        let raw = CarPlayGauge.raw(.mpg, reading: { pid in
+            switch pid { case .speed: 96.56064; case .massAirFlow: 20; default: nil }
+        }, trip: nil)
+        XCTAssertNotNil(raw)
     }
 }

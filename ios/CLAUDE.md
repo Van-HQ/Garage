@@ -64,6 +64,7 @@ Native SwiftUI port of the Garage web app (Next.js in the repo root). Personal u
 ## CarPlay pop-ups
 
 - Tabs: Care (open check-engine codes first), Engine, Drive, Codes. Everything that wants a full-screen pop-up goes through one queue in `CarPlaySceneDelegate` (drive alerts, last trip summary, newly overdue maintenance), so they never collide.
+- Drive tab: Live MPG replaced the Fuel dial (owner's choice 2026-12-04, Fuel is on the dash and read inaccurately; `.fuel` is kept so it can come back). It is speed over fuel rate (air flow if missing), 0 when stopped, 99 when coasting, and fuel rate is polled with the fast readings so it keeps up.
 - The trip summary is design option C (Garage Design): one centred alert line, "11.9 mi · 28 min · Isla · Avg 25 mph · 24 mpg · Ended 6:15 AM" (CarPlay ignores a line break in an alert title: it ran "min" into "Isla" and left the text off-centre, 2026-12-04); Trip Log pushes a two-column info screen with every number.
 - The trip summary is saved when a trip ends (`CarPlayMemory`) and shown once, however old; it counts as shown only after CarPlay presents it. A drive normally ends after CarPlay disconnects, so it usually appears on the next connection.
 - Maintenance pop-ups fire on the change to overdue, not on every connect. The first run only records a baseline.
